@@ -43,13 +43,13 @@ def scope(css,prefix='.deck '):
     return go(css)
 
 logo='data:image/png;base64,'+b64(P/'logo-default.png')
-js=((P/'resplandor.js').read_text(encoding='utf-8')+'\n'+(P/'app.js').read_text(encoding='utf-8')).replace('%%LOGO%%',logo)
+js=((P/'resplandor.js').read_text(encoding='utf-8')+'\n'+(P/'app.js').read_text(encoding='utf-8')+'\n'+(P/'screens-out.js').read_text(encoding='utf-8')+'\n'+(P/'screens.js').read_text(encoding='utf-8')).replace('%%LOGO%%',logo)
 theme=scope((P/'theme-vidrio.css').read_text(encoding='utf-8'))+'\n'+scope((P/'theme-resplandor.css').read_text(encoding='utf-8'))
-ui=(P/'ui.css').read_text(encoding='utf-8')
+ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')
 body=(P/'body.html').read_text(encoding='utf-8')
 fonts_css=font_css()
 styles=f'<style id="font-css">{fonts_css}</style>\n<style id="theme-css">\n{theme}\n</style>\n<style id="ui-css">\n{ui}\n</style>\n'
-title='<title>Taber Slides</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+title='<title>Taber Slides · Screens</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
 script='<script>\n'+js+'\n</script>\n'
 
 (root/'dist').mkdir(exist_ok=True)

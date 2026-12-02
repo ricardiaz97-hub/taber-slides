@@ -15,6 +15,41 @@ Primer estilo: **Vidrio estelar** (el de Arca).
 6. **▶ Presentar** muestra la presentación dentro de la app (flechas o toque para avanzar, Esc para cerrar).
 7. **Descargar HTML** guarda un solo archivo que funciona sin internet. No trae botones ni pantalla completa: solo las diapositivas con sus animaciones encadenadas. Cambian con las flechas, o solas si activas "Que avancen solas" en Ajustes.
 
+## Taber Screens (pantallas sin la computadora de alabanza)
+
+Es la parte de Multimedia y Prédica de Arpa dentro de Taber Slides. Al abrir la app sale una guía que pregunta si vienes a crear anuncios o a usar las pantallas, y cómo las vas a conectar.
+
+En la barra de arriba, **Anuncios / Pantallas** cambia entre el editor y la consola.
+
+- **Canciones**: la letra con las secciones entre corchetes (`[Verso 1]`, `[Coro]`, `[Puente]`). Una línea vacía separa pantallas. Cada sección tiene su intensidad (1 Suave … 6 Clímax) y el fondo la sigue solo; clic en la etiqueta de la sección para cambiarla.
+- **Biblia**: carga una versión (Zefania u OSIS en XML, JSON, texto con un versículo por línea, o .bib si no está cifrado). Se guarda en la computadora. Busca con citas como `Juan 3:16-18` o `Sal 23`.
+- **Prédica**: título, puntos, versículos, texto e imágenes.
+- **Anuncios**: manda a las pantallas las diapositivas vigentes del editor.
+- **Fondos animados**: Resplandor, Estrellas, Rayos de luz, Brasas, Tormenta y cruz, Liso, o una imagen o video tuyo. **Modo ligero** para computadoras lentas.
+- **Descanso** (D) en vez de cortar a negro, **Negro** (B), **Solo fondo** (C). Flechas o Espacio para pasar; teclas 1 a 6 para la intensidad.
+
+### Conectar por cable
+Proyector por HDMI → Windows + P → Extender → botón **Abrir pantalla** → doble clic en esa ventana para pantalla completa. Funciona desde la página publicada en Vercel.
+
+### Conectar por IP (Wi-Fi) u OBS
+1. En la computadora de la iglesia abre **TaberScreens.exe** (o `Iniciar Taber Screens.bat`, que usa Node.js si no está el .exe). Se abre Taber en `http://localhost:7777`.
+2. La guía muestra la dirección para las pantallas, por ejemplo `http://192.168.1.20:7777/pantalla`. Ponla en el navegador de cada pantalla. Tienen que estar en la misma red Wi-Fi.
+3. OBS: Fuente de navegador con `http://localhost:7777/obs` (letras abajo con fondo transparente).
+4. La primera vez Windows pregunta por el Firewall: Permitir en redes privadas.
+
+Si `index.html` está en la misma carpeta que el .exe, el programa usa ese (así se actualiza sin rehacer el .exe).
+
+### Para que otra computadora mande órdenes (por ejemplo Arpa)
+`POST http://IP:7777/api/state` con JSON. Con `"partial":true` solo cambia lo que mandes, por ejemplo:
+`{"partial":true,"show":"texto","level":5,"textRev":12,"text":{"kind":"letra","lines":["Primera línea","Segunda línea"]}}`
+Otros valores de `show`: `descanso`, `negro`, `fondo`, `anuncios`. `bg`: `{"id":"rayos"}`. Las pantallas reciben por `GET /api/events` (Server-Sent Events).
+
+### Archivos
+- `src/parts/screens-out.js`: motor de salida (proyector, OBS, vista previa) y fondos animados.
+- `src/parts/screens.js`: consola, Biblia, prédica, conexión y guía.
+- `src/parts/screens.css`: estilos de la consola y de la salida.
+- `servidor/taber-screens.js`: el servidor para IP. Para rehacer el .exe: `npx @yao-pkg/pkg servidor/taber-screens.js -t node22-win-x64 -o TaberScreens.exe` (con `index.html` como asset).
+
 ## Publicarlo (GitHub y Vercel)
 
 Es una página estática: no necesita servidor ni instalar nada.

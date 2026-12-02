@@ -22,6 +22,8 @@ function h(tag,props){
 }
 
 var DEFAULT_LOGO='%%LOGO%%';
+/* ¿Esta ventana es una pantalla (proyector u OBS)? */
+window.TS_IS_OUTPUT=/(^|\/)(pantalla|obs)\/?$/i.test(location.pathname)||/(^|[?&#])(pantalla|obs)(\b|=|$)/i.test((location.search||'').slice(1)+'&'+(location.hash||'').slice(1));
 var ACCENTS=[['naranja','Naranja','#FF7A1A'],['azul','Azul','#2E8BFF'],['morado','Morado','#A35BFF'],['amarillo','Amarillo','#FFD21F'],['verde','Verde','#2ED47A'],['rosa','Rosa','#FF5FA2']];
 var ACC={};ACCENTS.forEach(function(a){ACC[a[0]]=a[2]});
 var LS='taber-slides-studio:v1';
@@ -447,6 +449,7 @@ function poolNote(r){
 var saveT=0;
 function setStatus(t,cls){var s=$('#status');s.textContent=t;s.className='u-status'+(cls?' '+cls:'')}
 function saveNow(){
+  if(window.TS_API&&window.TS_API.onChange)try{window.TS_API.onChange()}catch(e){}
   try{localStorage.setItem(LS,JSON.stringify(P));setStatus('Guardado automáticamente en este navegador','ok')}
   catch(e){setStatus('No cabe en el guardado automático. Usa "Guardar proyecto" para no perder tu trabajo.','warn')}
 }
@@ -1053,8 +1056,20 @@ function openWA(){
   draw();ta.focus();
 }
 
+/* ===== Puente con Taber Screens (screens.js) ===== */
+window.TS_API={
+  createRuntime:createRuntime,h:h,E:E,R:R,dlg:dlg,ask:ask,toast:function(m){toast(m)},
+  defaultLogo:DEFAULT_LOGO,
+  logo:function(){return P&&P.logo||null},
+  name:function(){return P?P.name:''},
+  /* Anuncios vigentes listos para mandarlos a las pantallas */
+  deck:function(){var live=liveSlides();return rsReady(live).then(function(){return {html:deckHTML({slides:live}),names:live.map(function(s){return label(s)}),count:live.length,auto:P.autoplay===true,secs:P.autoSeconds||12}})},
+  onChange:null
+};
+
 /* ===== Arranque ===== */
 function boot(){
+  if(window.TS_IS_OUTPUT)return; /* Esta ventana es una pantalla: no se arma el editor */
   P=load();cur=0;
   $('#pname').value=P.name;
   $('#pname').addEventListener('input',function(e){P.name=e.target.value||'Mis diapositivas';scheduleSave()});

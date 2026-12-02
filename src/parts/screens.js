@@ -1,0 +1,671 @@
+/* ===== Taber Screens · consola, conexión con las pantallas y guía =====
+   Es la parte de Multimedia y Prédica de Arpa, pero sin la computadora de alabanza:
+   letras por secciones con intensidad, fondos animados, Biblia, prédica, anuncios, descanso y negro. */
+(function(){
+'use strict';
+var API=window.TS_API,OUTM=window.TS_OUT;if(!API||!OUTM)return;
+window.TS_DEFAULT_LOGO=API.defaultLogo;
+var h=API.h,E=OUTM.E,LEVELS=OUTM.LEVELS,BGS=OUTM.BGS;
+var $=function(s,r){return (r||document).querySelector(s)};
+var uid=function(){return Math.random().toString(36).slice(2,9)};
+var noAcc=function(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')};
+var PORT=7777;
+var MY=uid();
+
+/* ---------- ¿Hay servidor de Taber Screens? (cuando la página se abrió desde el programa) ---------- */
+function probeServer(){
+  if(!/^https?:$/.test(location.protocol))return Promise.resolve(null);
+  return new Promise(function(res){
+    var done=false,t=setTimeout(function(){if(!done){done=true;res(null)}},1500);
+    fetch('/api/info',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!done){done=true;clearTimeout(t);res(j&&j.app==='taber-screens'?j:null)}}).catch(function(){if(!done){done=true;clearTimeout(t);res(null)}});
+  });
+}
+function baseURL(){return location.href.split('#')[0].split('?')[0].replace(/(pantalla|obs)\/?$/i,'')}
+
+/* =====================================================================
+   VENTANA DE PANTALLA (proyector / OBS)
+   ===================================================================== */
+function startOutput(){
+  var obs=/obs/i.test(location.pathname+location.search+location.hash);
+  document.title=obs?'Taber Screens · OBS':'Taber Screens · Pantalla';
+  document.body.className='ts-outbody'+(obs?' obs':'');if(obs)document.documentElement.style.cssText='background:transparent!important;color-scheme:normal';
+  document.body.innerHTML='<div id="tsOut"></div><div class="ts-waitmsg" id="tsWait"><b>Taber Screens</b><span>Esperando a la computadora de control…</span><small>Doble clic aquí para pantalla completa</small></div><div class="ts-conn" id="tsConn" hidden></div>';
+  var out=OUTM.Out($('#tsOut'),{obs:obs});
+  var got=false,deckOpt={};
+  function onState(st){if(!st)return;if(!got){got=true;$('#tsWait').remove()}if(st.deck)deckOpt={auto:st.deck.auto,secs:st.deck.secs,lite:st.lite};out.apply(st)}
+  function conn(ok){var c=$('#tsConn');if(!c)return;c.hidden=ok;c.textContent=ok?'':'Sin conexión con la computadora de control. Se queda lo último que llegó.'}
+  /* Cursor y pantalla completa */
+  var cT=0;document.addEventListener('mousemove',function(){document.body.classList.remove('nocur');clearTimeout(cT);cT=setTimeout(function(){document.body.classList.add('nocur')},2200)});
+  document.addEventListener('dblclick',function(){if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){})});
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(e){}
+
+  probeServer().then(function(srv){
+    if(srv){
+      var role=obs?'obs':'pantalla',es=null,pollT=0;
+      var wantDeck=function(st){if(st&&st.deck&&st.deck.ver!==out.deckVersion()&&!obs){var v=st.deck.ver;fetch('/api/deck',{cache:'no-store'}).then(function(r){return r.text()}).then(function(html){out.setDeck(v,html,deckOpt);out.apply(st)})}};
+      var handle=function(st){onState(st);wantDeck(st)};
+      if(window.EventSource){
+        var open=function(){
+          es=new EventSource('/api/events?role='+role);
+          es.addEventListener('state',function(e){try{handle(JSON.parse(e.data))}catch(x){}});
+          es.onopen=function(){conn(true)};
+          es.onerror=function(){conn(false)};
+        };open();
+      }else{
+        /* Navegadores viejos de televisores: se pregunta cada segundo */
+        var poll=function(){fetch('/api/state',{cache:'no-store'}).then(function(r){return r.json()}).then(function(st){conn(true);handle(st)}).catch(function(){conn(false)}).then(function(){pollT=setTimeout(poll,1000)})};poll();
+      }
+      return;
+    }
+    /* Por cable: esta ventana la abrió la consola en la misma computadora */
+    var bc=null;try{bc=new BroadcastChannel('taber-screens')}catch(e){}
+    var onMsg=function(m){
+      if(!m||!m.ts)return;
+      if(m.ts==='deck'&&!obs)out.setDeck(m.ver,m.html,m.opt||deckOpt);
+      else if(m.ts==='state')onState(m.st);
+    };
+    window.addEventListener('message',function(e){if(e.origin===location.origin||e.origin==='null'||location.protocol==='file:')onMsg(e.data)});
+    if(bc)bc.onmessage=function(e){onMsg(e.data)};
+    var hello=function(){var m={ts:'hello',role:obs?'obs':'pantalla'};try{if(window.opener)window.opener.postMessage(m,'*')}catch(e){}if(bc)bc.postMessage(m)};
+    hello();setTimeout(hello,800);
+    if(!window.opener&&!bc){$('#tsWait span').textContent='Abre esta pantalla desde Taber (botón Abrir pantalla), o desde el programa Taber Screens para usarla por IP.'}
+  });
+}
+
+/* =====================================================================
+   CONEXIÓN DESDE LA CONSOLA
+   ===================================================================== */
+var Link={
+  srv:null,wins:[],bc:null,screens:0,lastState:null,lastDeck:null,listeners:[],sending:false,pending:null,
+  init:function(){
+    var self=this;
+    try{this.bc=new BroadcastChannel('taber-screens');this.bc.onmessage=function(e){self.onHello(e.data)}}catch(e){}
+    window.addEventListener('message',function(e){self.onHello(e.data)});
+    return probeServer().then(function(srv){
+      self.srv=srv;
+      if(srv&&window.EventSource){
+        var es=new EventSource('/api/events?role=operador');
+        es.addEventListener('clients',function(e){try{var j=JSON.parse(e.data);self.screens=j.screens||0;self.emit()}catch(x){}});
+        es.addEventListener('state',function(e){try{var st=JSON.parse(e.data);if(st&&st.src&&st.src!==MY&&self.onRemote)self.onRemote(st)}catch(x){}});
+      }
+      self.emit();return srv;
+    });
+  },
+  onHello:function(m){
+    if(!m||m.ts!=='hello')return;
+    if(this.lastDeck)this.local({ts:'deck',ver:this.lastDeck.ver,html:this.lastDeck.html,opt:this.lastDeck.opt});
+    if(this.lastState)this.local({ts:'state',st:this.lastState});
+    this.emit();
+  },
+  local:function(m){
+    this.wins=this.wins.filter(function(w){return w&&!w.closed});
+    this.wins.forEach(function(w){try{w.postMessage(m,'*')}catch(e){}});
+    if(this.bc)try{this.bc.postMessage(m)}catch(e){}
+  },
+  send:function(st){
+    st.src=MY;this.lastState=st;
+    this.local({ts:'state',st:st});
+    if(this.srv){
+      var self=this,body=JSON.stringify(st);
+      if(this.sending){this.pending=body;return}
+      var go=function(b){self.sending=true;fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:b}).catch(function(){}).then(function(){self.sending=false;if(self.pending){var p=self.pending;self.pending=null;go(p)}})};
+      go(body);
+    }
+  },
+  sendDeck:function(ver,html,opt){
+    this.lastDeck={ver:ver,html:html,opt:opt};
+    this.local({ts:'deck',ver:ver,html:html,opt:opt});
+    if(this.srv)return fetch('/api/deck',{method:'POST',headers:{'Content-Type':'text/html; charset=utf-8'},body:html}).catch(function(){});
+    return Promise.resolve();
+  },
+  upload:function(file){
+    if(!this.srv)return Promise.resolve(URL.createObjectURL(file));
+    return fetch('/api/media?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file}).then(function(r){return r.json()}).then(function(j){return j.url});
+  },
+  openWindow:function(kind){
+    var self=this,url=baseURL()+'?'+(kind||'pantalla'),name='ts-'+(kind||'pantalla')+'-'+(this.wins.length+1);
+    var openAt=function(f){var w=window.open(url,name,f||'popup,width=960,height=540');if(!w){API.toast('El navegador bloqueó la ventana. Permite las ventanas emergentes para esta página.');return}self.wins.push(w);self.emit()};
+    /* Si el navegador deja saber cuáles pantallas hay, la ventana se abre ya en el proyector */
+    if(window.getScreenDetails){
+      window.getScreenDetails().then(function(d){
+        var s=(d.screens||[]).filter(function(x){return !x.isPrimary})[0];
+        if(s)openAt('popup,left='+s.availLeft+',top='+s.availTop+',width='+s.availWidth+',height='+s.availHeight);else openAt();
+      }).catch(function(){openAt()});
+    }else openAt();
+  },
+  count:function(){this.wins=this.wins.filter(function(w){return w&&!w.closed});return this.srv?this.screens:this.wins.length},
+  on:function(f){this.listeners.push(f)},
+  emit:function(){var self=this;this.listeners.forEach(function(f){f(self)})}
+};
+
+/* =====================================================================
+   DATOS: canciones, prédica y ajustes (en este navegador). Biblias en IndexedDB.
+   ===================================================================== */
+var LSK='taber-screens:v1';
+var D=(function(){try{var j=JSON.parse(localStorage.getItem(LSK)||'null');if(j&&j.songs)return j}catch(e){}return null})()||{
+  songs:[{id:uid(),title:'Ejemplo: cómo escribir una canción',lyrics:'[Verso 1]\nEscribe aquí la primera línea\ny aquí la segunda\n\nDeja una línea vacía\npara pasar a otra pantalla\n\n[Coro]\nEl nombre de la sección va\n*entre corchetes*\n\n[Puente]\nCada sección tiene su intensidad\ny el fondo la sigue sola',levels:{}}],
+  sermon:{title:'',items:[]},
+  set:{lines:2,auto:true,bg:'resplandor',level:3,lite:false,restTitle:'*Bienvenidos*',restSub:'Taber Olocuilta',bible:''}
+};
+D.set=Object.assign({lines:2,auto:true,bg:'resplandor',level:3,lite:false,restTitle:'*Bienvenidos*',restSub:'Taber Olocuilta',bible:''},D.set||{});
+var saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(function(){try{localStorage.setItem(LSK,JSON.stringify(D))}catch(e){API.toast('No cabe todo en el guardado de este navegador (quizá por las imágenes de la prédica).')}},300)}
+
+var IDB=(function(){
+  var dbp=null;
+  function db(){if(dbp)return dbp;dbp=new Promise(function(res,rej){var r=indexedDB.open('taber-screens',1);r.onupgradeneeded=function(){r.result.createObjectStore('bibles')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}});return dbp}
+  function tx(mode,fn){return db().then(function(d){return new Promise(function(res,rej){var t=d.transaction('bibles',mode),s=t.objectStore('bibles'),q=fn(s);t.oncomplete=function(){res(q&&q.result)};t.onerror=function(){rej(t.error)}})})}
+  return {
+    put:function(k,v){return tx('readwrite',function(s){return s.put(v,k)})},
+    get:function(k){return tx('readonly',function(s){return s.get(k)})},
+    del:function(k){return tx('readwrite',function(s){return s.delete(k)})},
+    keys:function(){return tx('readonly',function(s){return s.getAllKeys()})}
+  };
+})();
+
+/* ---------- Canciones: secciones y pantallas ---------- */
+var SEC_RE=/^\s*(intro|introducci[oó]n|verso|estrofa|pre[\s-]?coro|precoro|coro|puente|interludio|instrumental|final|outro|tag|vamp|refr[aá]n|coda|solo)\b[^\n]{0,18}?:?\s*$/i;
+function secLevel(name){
+  var n=noAcc(name);
+  if(/intro|instrumental|interludio|solo/.test(n))return 2;
+  if(/pre/.test(n))return 3;
+  if(/coro|refran/.test(n))return /final|ultimo|fuerte/.test(n)?6:5;
+  if(/puente|vamp/.test(n))return 4;
+  if(/final|outro|coda|tag/.test(n))return 2;
+  if(/verso|estrofa/.test(n))return /2|3|segund|tercer/.test(n)?3:2;
+  return 3;
+}
+function parseSong(song){
+  var per=Math.max(1,Math.min(6,D.set.lines||2));
+  var secs=[],cur=null,block=[];
+  function flushBlock(){if(!block.length)return;if(!cur){cur={name:'Letra',blocks:[]};secs.push(cur)}cur.blocks.push(block);block=[]}
+  String(song.lyrics||'').replace(/\r/g,'').split('\n').forEach(function(raw){
+    var l=raw.trim(),m=/^\[(.+)\]$/.exec(l);
+    if(m||SEC_RE.test(l)&&l.length<30){flushBlock();cur={name:(m?m[1]:l.replace(/:$/,'')).trim(),blocks:[]};secs.push(cur);return}
+    if(!l){flushBlock();return}
+    block.push(l);
+  });
+  flushBlock();
+  var cards=[];
+  secs.forEach(function(s,si){
+    var lv=song.levels&&song.levels[si]?song.levels[si]:secLevel(s.name);
+    var pages=[];s.blocks.forEach(function(b){for(var i=0;i<b.length;i+=per)pages.push(b.slice(i,i+per))});
+    pages.forEach(function(p,pi){cards.push({kind:'letra',label:s.name+(pages.length>1?' · '+(pi+1)+'/'+pages.length:''),sec:si,secName:s.name,first:pi===0,lines:p,level:lv})});
+  });
+  return cards;
+}
+
+/* ---------- Biblia ---------- */
+var BOOKS=['Génesis','Éxodo','Levítico','Números','Deuteronomio','Josué','Jueces','Rut','1 Samuel','2 Samuel','1 Reyes','2 Reyes','1 Crónicas','2 Crónicas','Esdras','Nehemías','Ester','Job','Salmos','Proverbios','Eclesiastés','Cantares','Isaías','Jeremías','Lamentaciones','Ezequiel','Daniel','Oseas','Joel','Amós','Abdías','Jonás','Miqueas','Nahúm','Habacuc','Sofonías','Hageo','Zacarías','Malaquías','Mateo','Marcos','Lucas','Juan','Hechos','Romanos','1 Corintios','2 Corintios','Gálatas','Efesios','Filipenses','Colosenses','1 Tesalonicenses','2 Tesalonicenses','1 Timoteo','2 Timoteo','Tito','Filemón','Hebreos','Santiago','1 Pedro','2 Pedro','1 Juan','2 Juan','3 Juan','Judas','Apocalipsis'];
+var ALIAS={gn:1,gen:1,ex:2,exo:2,lv:3,lev:3,nm:4,num:4,dt:5,deut:5,jos:6,jue:7,jc:7,rt:8,'1s':9,'1sam':9,'2s':10,'2sam':10,'1r':11,'1re':11,'2r':12,'2re':12,'1cr':13,'2cr':14,esd:15,neh:16,est:17,jb:18,sal:19,sl:19,salmo:19,pr:20,prov:20,ec:21,ecl:21,cnt:22,cant:22,cantar:22,is:23,isa:23,jer:24,lm:25,lam:25,ez:26,eze:26,dn:27,dan:27,os:28,jl:29,am:30,abd:31,jon:32,mi:33,miq:33,nah:34,hab:35,sof:36,hag:37,zac:38,mal:39,mt:40,mat:40,mr:41,mc:41,mar:41,lc:42,luc:42,jn:43,juan:43,hch:44,hech:44,ro:45,rom:45,'1co':46,'1cor':46,'2co':47,'2cor':47,ga:48,gal:48,ef:49,efe:49,fil:50,flp:50,col:51,'1ts':52,'1tes':52,'2ts':53,'2tes':53,'1ti':54,'1tim':54,'2ti':55,'2tim':55,tit:56,flm:57,file:57,he:58,heb:58,stg:59,sant:59,'1p':60,'1pe':60,'1ped':60,'2p':61,'2pe':61,'2ped':61,'1jn':62,'1jua':62,'2jn':63,'3jn':64,jud:65,ap:66,apoc:66,apo:66};
+/* Números estándar en inglés que traen OSIS y algunos XML */
+var OSIS='Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps Prov Eccl Song Isa Jer Lam Ezek Dan Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal Matt Mark Luke John Acts Rom 1Cor 2Cor Gal Eph Phil Col 1Thess 2Thess 1Tim 2Tim Titus Phlm Heb Jas 1Pet 2Pet 1John 2John 3John Jude Rev'.split(' ');
+function bookIndex(str){
+  var s=noAcc(str).replace(/\s+/g,'').replace(/\./g,'');
+  s=s.replace(/^(primera|primer|1ra|1a|i)(?=[a-z])/,'1').replace(/^(segunda|segundo|2da|2a|ii)(?=[a-z])/,'2').replace(/^(tercera|tercer|3ra|3a|iii)(?=[a-z])/,'3');
+  if(!s)return -1;
+  if(ALIAS[s])return ALIAS[s]-1;
+  for(var i=0;i<BOOKS.length;i++){if(noAcc(BOOKS[i]).replace(/\s+/g,'').indexOf(s)===0)return i}
+  for(i=0;i<OSIS.length;i++){if(OSIS[i].toLowerCase()===s)return i}
+  return -1;
+}
+function parseRef(q){
+  var m=/^\s*((?:[123]\s*)?[^\d:]+?)\s*(\d+)(?:\s*[:.,\s]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/.exec(q||'');
+  if(!m)return null;var b=bookIndex(m[1]);if(b<0)return null;
+  return {b:b,c:+m[2],v1:m[3]?+m[3]:0,v2:m[4]?+m[4]:(m[3]?+m[3]:0)};
+}
+/* Lee Biblias en varios formatos: Zefania XML, OSIS, JSON, texto ("Juan 3:16 Porque…"), y .bib si viene como texto, gzip o zip */
+function readBible(file){
+  return file.arrayBuffer().then(function(buf){return unpack(new Uint8Array(buf))}).then(function(txt){
+    var b=parseBibleText(txt);if(!b)throw new Error('formato');return b;
+  });
+}
+function unpack(u){
+  if(u[0]===0x1f&&u[1]===0x8b&&window.DecompressionStream)return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  if(u[0]===0x50&&u[1]===0x4b)return unzipFirst(u);
+  var t=new TextDecoder('utf-8').decode(u);
+  if(t.indexOf('�')>=0&&t.split('�').length>20)t=new TextDecoder('windows-1252').decode(u);
+  return Promise.resolve(t);
+}
+function unzipFirst(u){
+  var dv=new DataView(u.buffer,u.byteOffset,u.byteLength),p=0,best=null;
+  while(p+30<u.length&&dv.getUint32(p,true)===0x04034b50){
+    var meth=dv.getUint16(p+8,true),csz=dv.getUint32(p+18,true),nl=dv.getUint16(p+26,true),xl=dv.getUint16(p+28,true);
+    var name=new TextDecoder().decode(u.subarray(p+30,p+30+nl)),st=p+30+nl+xl;
+    if(!best||csz>best.csz)best={meth:meth,csz:csz,st:st,name:name};
+    p=st+csz;if(!csz)break;
+  }
+  if(!best)return Promise.reject(new Error('zip'));
+  var data=u.subarray(best.st,best.st+best.csz);
+  if(best.meth===0)return Promise.resolve(new TextDecoder().decode(data));
+  if(!window.DecompressionStream)return Promise.reject(new Error('zip'));
+  return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+function parseBibleText(t){
+  t=String(t||'').replace(/^﻿/,'');var s=t.trim(),books=[];
+  function put(bi,c,v,text){if(bi<0||!c||!v)return;var b=books[bi]||(books[bi]={n:BOOKS[bi],ch:[]});var ch=b.ch[c-1]||(b.ch[c-1]=[]);ch[v-1]=String(text).replace(/\s+/g,' ').trim()}
+  if(s[0]==='<'){
+    var doc=new DOMParser().parseFromString(s,'text/xml');
+    var zb=doc.getElementsByTagName('BIBLEBOOK');
+    if(zb.length){[].forEach.call(zb,function(B,i){var bn=+B.getAttribute('bnumber')||i+1;[].forEach.call(B.getElementsByTagName('CHAPTER'),function(C,ci){var cn=+C.getAttribute('cnumber')||ci+1;[].forEach.call(C.getElementsByTagName('VERS'),function(V,vi){put(bn-1,cn,+V.getAttribute('vnumber')||vi+1,V.textContent)})})})}
+    else{
+      var vs=doc.getElementsByTagName('verse');
+      [].forEach.call(vs,function(V){var id=V.getAttribute('osisID')||'',m=/^([\w]+)\.(\d+)\.(\d+)/.exec(id);if(m){put(OSIS.indexOf(m[1]),+m[2],+m[3],V.textContent)}});
+      if(!vs.length){/* <book number><chapter number><verse number> */
+        [].forEach.call(doc.getElementsByTagName('book'),function(B,i){var bn=+B.getAttribute('number')||i+1;[].forEach.call(B.getElementsByTagName('chapter'),function(C,ci){var cn=+C.getAttribute('number')||ci+1;[].forEach.call(C.children,function(V,vi){put(bn-1,cn,+V.getAttribute('number')||vi+1,V.textContent)})})});
+      }
+    }
+  }else if(s[0]==='{'||s[0]==='['){
+    var j=JSON.parse(s),arr=Array.isArray(j)?j:(j.books||j.libros||j.bible||[]);
+    if(Array.isArray(arr))arr.forEach(function(B,i){var bi=i;if(B.name||B.nombre){var k=bookIndex(B.name||B.nombre);if(k>=0)bi=k}(B.chapters||B.capitulos||[]).forEach(function(C,ci){(Array.isArray(C)?C:(C.verses||[])).forEach(function(V,vi){put(bi,ci+1,vi+1,typeof V==='string'?V:(V.text||V.texto||''))})})});
+  }else{
+    s.split(/\r?\n/).forEach(function(l){var m=/^\s*((?:[123]\s*)?[^\d\t|]+?)\s*[\t|]?\s*(\d+)\s*[:.\t|]\s*(\d+)\s*[\t|.\-]?\s+(.+)$/.exec(l);if(m)put(bookIndex(m[1]),+m[2],+m[3],m[4])});
+  }
+  var n=0;books.forEach(function(b){if(b)n++});
+  return n?{books:books}:null;
+}
+var bibleCache={};
+function loadBible(name){if(!name)return Promise.resolve(null);if(bibleCache[name])return Promise.resolve(bibleCache[name]);return IDB.get(name).then(function(b){if(b)bibleCache[name]=b;return b})}
+
+/* =====================================================================
+   CONSOLA
+   ===================================================================== */
+var S={rev:0,show:'descanso',level:D.set.level,bg:{id:D.set.bg},lite:D.set.lite,text:null,textRev:0,rest:{},deck:null};
+var C={tab:'canciones',item:null,cards:[],live:-1,songId:null,passage:null};
+var preview=null,deckVer=0,deckDirty=false,deckNames=[];
+var el={};
+
+function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:API.logo()}}
+function push(){
+  S.rev++;S.rest=restState();S.lite=D.set.lite;
+  Link.send(JSON.parse(JSON.stringify(S)));
+  if(preview)preview.apply(S);
+  drawLiveBar();drawCards(true);
+}
+
+function goCard(i){
+  var c=C.cards[i];if(!c)return;C.live=i;
+  if(c.kind==='anuncio'){
+    ensureDeck().then(function(){S.show='anuncios';S.deck.i=c.i;push()});return;
+  }
+  S.show='texto';S.textRev++;
+  if(c.kind==='letra'){S.text={kind:'letra',lines:c.lines};if(D.set.auto&&c.level)S.level=c.level}
+  else S.text=c.text;
+  push();
+}
+function step(d){var n=C.live+d;if(C.live<0)n=d>0?0:-1;if(n>=0&&n<C.cards.length)goCard(n)}
+function setShow(v){if(S.show===v&&v!=='fondo')v='fondo';S.show=v;if(v==='fondo'){C.live=-1}push()}
+function setLevel(l){S.level=l;D.set.level=l;save();push()}
+
+function ensureDeck(){
+  if(S.deck&&!deckDirty)return Promise.resolve();
+  API.toast('Preparando los anuncios…');
+  return API.deck().then(function(d){
+    deckVer++;deckDirty=false;deckNames=d.names;
+    S.deck={ver:deckVer,i:0,auto:d.auto,secs:d.secs};
+    if(preview)preview.setDeck(deckVer,d.html,{lite:true});
+    return Link.sendDeck(deckVer,d.html,{auto:d.auto,secs:d.secs,lite:D.set.lite});
+  });
+}
+
+/* ---------- Armado de la consola ---------- */
+function build(){
+  var wrap=h('section',{class:'ts-console',id:'tsConsole',hidden:true,'aria-label':'Pantallas'});
+  el.lib=h('aside',{class:'u-box ts-lib'});
+  el.mid=h('main',{class:'u-box ts-mid'});
+  el.side=h('aside',{class:'u-box ts-side'});
+  wrap.appendChild(el.lib);wrap.appendChild(el.mid);wrap.appendChild(el.side);
+  $('.u-app').appendChild(wrap);
+  /* Interruptor Anuncios / Pantallas en la barra de arriba */
+  var seg=h('div',{class:'ts-seg',role:'tablist','aria-label':'Modo'},
+    h('button',{type:'button',role:'tab','data-m':'anuncios','aria-selected':'true',onclick:function(){setMode('anuncios')}},'Anuncios'),
+    h('button',{type:'button',role:'tab','data-m':'pantallas','aria-selected':'false',onclick:function(){setMode('pantallas')}},'Pantallas'));
+  var brand=$('.u-brand');brand.parentNode.insertBefore(seg,brand.nextSibling);
+  el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide()}},'Guía');
+  $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
+  buildSide();drawLib();drawCards();
+  document.addEventListener('keydown',keys);
+}
+function setMode(m){
+  var on=m==='pantallas';
+  [].forEach.call(document.querySelectorAll('.ts-seg button'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-m')===m?'true':'false')});
+  $('.u-cols').hidden=on;$('#tsConsole').hidden=!on;$('#pname').hidden=on;
+  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){if(b!==el.guideBtn)b.hidden=on});
+  $('.u-brand small').textContent=on?'Pantallas y prédica':'Creador de diapositivas';
+  document.body.classList.toggle('ts-mode',on);
+  if(on&&!preview){var pvIn=document.createElement('div');el.pv.appendChild(pvIn);preview=OUTM.Out(pvIn,{preview:true});preview.apply(Object.assign({},S,{rest:restState()}))}
+  if(on){drawLib();drawCards()}
+}
+
+function keys(e){
+  if(!document.body.classList.contains('ts-mode'))return;
+  var t=e.target,tag=t&&t.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||t&&t.isContentEditable)return;
+  if(document.querySelector('.u-modal'))return;
+  var k=e.key;
+  if(['ArrowRight','ArrowDown','PageDown',' '].indexOf(k)>=0){e.preventDefault();step(1)}
+  else if(['ArrowLeft','ArrowUp','PageUp'].indexOf(k)>=0){e.preventDefault();step(-1)}
+  else if(k==='b'||k==='B'){setShow('negro')}
+  else if(k==='d'||k==='D'){setShow('descanso')}
+  else if(k==='c'||k==='C'||k==='Escape'){setShow('fondo')}
+  else if(/^[1-6]$/.test(k)){setLevel(+k)}
+}
+
+/* ---------- Columna derecha: en vivo, controles y conexión ---------- */
+function buildSide(){
+  el.pv=h('div',{class:'ts-pv'});
+  el.liveBar=h('div',{class:'ts-livebar'});
+  el.conn=h('div',{class:'ts-connbox'});
+  var big=function(v,lab,key){return h('button',{class:'ts-big','data-v':v,type:'button',onclick:function(){setShow(v)}},h('b',{},lab),h('small',{},key))};
+  el.bigs=h('div',{class:'ts-bigs'},big('descanso','Descanso','D'),big('negro','Negro','B'),big('fondo','Solo fondo','C'));
+  el.levels=h('div',{class:'ts-levels',role:'group','aria-label':'Intensidad'},LEVELS.map(function(n,i){return h('button',{type:'button','data-l':i+1,title:n+' (tecla '+(i+1)+')',onclick:function(){setLevel(i+1)}},h('b',{},String(i+1)),h('small',{},n))}));
+  var auto=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.auto,onchange:function(e){D.set.auto=e.target.checked;save()}}),'La intensidad sigue a cada sección de la canción');
+  el.bgs=h('div',{class:'ts-bgs'});
+  var mediaIn=h('input',{type:'file',accept:'image/*,video/*',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;API.toast('Cargando '+f.name+'…');Link.upload(f).then(function(url){S.bg={id:'media',src:url,kind:/^video/.test(f.type)?'video':'image',name:f.name};D.set.bg='resplandor';drawBgs();push()}).catch(function(){API.toast('No se pudo cargar el archivo.')});e.target.value=''}});
+  el.mediaIn=mediaIn;
+  var lite=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.lite,onchange:function(e){D.set.lite=e.target.checked;save();push()}}),'Modo ligero (para computadoras lentas)');
+  var restT=h('input',{class:'u-in',type:'text',value:D.set.restTitle,oninput:function(e){D.set.restTitle=e.target.value;save();clearTimeout(restT._t);restT._t=setTimeout(push,400)}});
+  var restS=h('input',{class:'u-in',type:'text',value:D.set.restSub,oninput:function(e){D.set.restSub=e.target.value;save();clearTimeout(restS._t);restS._t=setTimeout(push,400)}});
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'En vivo'),el.pv,el.liveBar,el.bigs));
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,lite));
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantalla de descanso'),
+    h('div',{class:'u-field'},h('span',{class:'u-lab'},'Título'),restT),h('div',{class:'u-field'},h('span',{class:'u-lab'},'Debajo'),restS),
+    h('p',{class:'ts-hint'},'Sale en vez del negro entre canciones. Usa el logo de Ajustes en Anuncios.')));
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantallas'),el.conn));
+  drawBgs();drawLiveBar();
+  Link.on(drawConn);drawConn();
+}
+function drawBgs(){
+  el.bgs.innerHTML='';
+  BGS.forEach(function(b){
+    var on=S.bg&&S.bg.id===b.id;
+    el.bgs.appendChild(h('button',{type:'button',class:'ts-bg','data-bg':b.id,'aria-pressed':on?'true':'false',title:b.desc,onclick:function(){
+      if(b.id==='media'){el.mediaIn.click();return}
+      S.bg={id:b.id};D.set.bg=b.id;save();drawBgs();push()}},h('i',{class:'sw bg-'+b.id}),h('span',{},b.id==='media'&&S.bg&&S.bg.id==='media'?(S.bg.name||b.name):b.name)));
+  });
+}
+function drawLiveBar(){
+  if(!el.liveBar)return;
+  var txt={texto:'Texto en pantalla',anuncios:'Anuncios',descanso:'Descanso',negro:'Negro',fondo:'Solo el fondo'}[S.show]||'';
+  el.liveBar.textContent=txt+' · '+LEVELS[(S.level||3)-1];
+  [].forEach.call(el.bigs.children,function(b){b.setAttribute('aria-pressed',b.getAttribute('data-v')===S.show?'true':'false')});
+  [].forEach.call(el.levels.children,function(b){b.setAttribute('aria-pressed',+b.getAttribute('data-l')===S.level?'true':'false')});
+}
+function drawConn(){
+  if(!el.conn)return;
+  el.conn.innerHTML='';
+  var n=Link.count();
+  if(Link.srv){
+    var ip=(Link.srv.ips||[])[0];
+    el.conn.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' pantalla conectada':' pantallas conectadas')):'Esperando pantallas…'));
+    if(ip)el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'Dirección para las pantallas'),h('b',{},'http://'+ip+':'+Link.srv.port+'/pantalla')));
+    el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'OBS en esta computadora (letras con fondo transparente)'),h('b',{},'http://localhost:'+Link.srv.port+'/obs')));
+  }else{
+    el.conn.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' ventana de pantalla abierta':' ventanas de pantalla abiertas')):'Ninguna pantalla abierta'));
+  }
+  el.conn.appendChild(h('div',{class:'ts-row'},
+    h('button',{class:'u-btn pri sm',type:'button',onclick:function(){Link.openWindow('pantalla')}},'Abrir pantalla'),
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){openGuide()}},'Guía de conexión')));
+}
+
+/* ---------- Columna izquierda: biblioteca ---------- */
+var LIBTABS=[['canciones','Canciones'],['biblia','Biblia'],['predica','Prédica'],['anuncios','Anuncios']];
+function drawLib(){
+  var L=el.lib;L.innerHTML='';
+  L.appendChild(h('div',{class:'u-tabs ts-tabs',role:'tablist'},LIBTABS.map(function(t){return h('button',{class:'u-tab',role:'tab',type:'button','aria-selected':C.tab===t[0]?'true':'false',onclick:function(){C.tab=t[0];drawLib()}},t[1])})));
+  var body=h('div',{class:'ts-libbody'});L.appendChild(body);
+  ({canciones:libSongs,biblia:libBible,predica:libSermon,anuncios:libDeck})[C.tab](body);
+}
+function libSongs(b){
+  var q=h('input',{class:'u-in',type:'search',placeholder:'Buscar canción',value:C.q||'',oninput:function(e){C.q=e.target.value;list()}});
+  var ul=h('ol',{class:'ts-list'});
+  function list(){
+    ul.innerHTML='';var f=noAcc(C.q||'');
+    D.songs.filter(function(s){return !f||noAcc(s.title+' '+s.lyrics).indexOf(f)>=0}).forEach(function(s){
+      ul.appendChild(h('li',{},h('button',{type:'button',class:'ts-li','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('b',{},s.title||'Sin título'),h('small',{},parseSong(s).length+' pantallas'))));
+    });
+    if(!ul.children.length)ul.appendChild(h('li',{class:'ts-empty'},'No hay canciones con ese nombre.'));
+  }
+  list();
+  var file=h('input',{type:'file',accept:'.txt,text/plain',multiple:true,hidden:true,onchange:function(e){
+    var fs=[].slice.call(e.target.files);Promise.all(fs.map(function(f){return f.text().then(function(t){return {id:uid(),title:f.name.replace(/\.[^.]+$/,''),lyrics:t,levels:{}}})})).then(function(arr){arr.forEach(function(s){D.songs.push(s)});save();drawLib();API.toast(arr.length+(arr.length===1?' canción agregada':' canciones agregadas'))});e.target.value=''}});
+  b.appendChild(q);b.appendChild(ul);
+  b.appendChild(h('div',{class:'ts-row'},h('button',{class:'u-btn pri sm',type:'button',onclick:function(){editSong(null)}},'+ Canción'),h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Importar .txt'),file));
+  b.appendChild(h('p',{class:'ts-hint'},'Líneas por pantalla: ',h('select',{class:'u-sel ts-mini',onchange:function(e){D.set.lines=+e.target.value;save();if(C.songId)selectSong(C.songId);drawLib()}},[1,2,3,4].map(function(n){return h('option',{value:n,selected:D.set.lines===n?'':null},String(n))}))));
+}
+function selectSong(id){
+  var s=D.songs.filter(function(x){return x.id===id})[0];if(!s)return;
+  C.songId=id;C.item={kind:'song',song:s};C.cards=parseSong(s);C.live=-1;drawCards();
+  [].forEach.call(el.lib.querySelectorAll('.ts-li'),function(b){b.setAttribute('aria-current','false')});
+  drawLib();
+}
+function editSong(s){
+  var isNew=!s;s=s||{id:uid(),title:'',lyrics:'',levels:{}};
+  var ti=h('input',{class:'u-in',type:'text',value:s.title,placeholder:'Nombre de la canción'});
+  var ta=h('textarea',{class:'u-ta ts-lyr',rows:16,placeholder:'[Verso 1]\nPrimera línea\nSegunda línea\n\n[Coro]\n…'});ta.value=s.lyrics;
+  var acts=[];
+  if(!isNew)acts.push(h('button',{class:'u-btn danger',type:'button',onclick:function(){API.ask('¿Borrar "'+(s.title||'esta canción')+'"?','Borrar').then(function(ok){if(!ok)return;D.songs=D.songs.filter(function(x){return x.id!==s.id});if(C.songId===s.id){C.songId=null;C.item=null;C.cards=[]}save();close();drawLib();drawCards()})}},'Borrar'));
+  acts.push(h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar'));
+  acts.push(h('button',{class:'u-btn pri',type:'button',onclick:function(){s.title=ti.value.trim()||'Sin título';if(s.lyrics!==ta.value)s.levels={};s.lyrics=ta.value;if(isNew)D.songs.push(s);save();close();selectSong(s.id)}},'Guardar'));
+  var close=API.dlg(isNew?'Nueva canción':'Editar canción',h('div',{class:'ts-form'},
+    h('div',{class:'u-field'},h('span',{class:'u-lab'},'Nombre'),ti),
+    h('div',{class:'u-field'},h('span',{class:'u-lab'},'Letra'),ta),
+    h('p',{class:'u-note'},'Escribe el nombre de cada sección entre corchetes: ',h('b',{},'[Verso 1]'),', ',h('b',{},'[Coro]'),', ',h('b',{},'[Puente]'),'. Una línea vacía separa pantallas. Pon una palabra entre *asteriscos* para que brille.')),acts);
+  ti.focus();
+}
+
+function libBible(b){
+  var sel=h('select',{class:'u-sel',onchange:function(e){D.set.bible=e.target.value;save()}});
+  var q=h('input',{class:'u-in',type:'search',placeholder:'Ej.: Juan 3:16-18  ·  Sal 23',value:C.ref||''});
+  var go=function(){C.ref=q.value;findPassage(q.value)};
+  q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go()}});
+  var file=h('input',{type:'file',accept:'.bib,.xml,.json,.txt,.zip,.gz,.osis',hidden:true,onchange:function(e){
+    var f=e.target.files[0];if(!f)return;var name=f.name.replace(/\.[^.]+$/,'');
+    API.toast('Leyendo '+f.name+'…');
+    readBible(f).then(function(bb){bb.name=name;return IDB.put(name,bb).then(function(){bibleCache[name]=bb;D.set.bible=name;save();drawLib();var n=0;bb.books.forEach(function(x){if(x)n++});API.toast('Biblia '+name+' lista ('+n+' libros).')})})
+      .catch(function(){API.dlg('No pude leer esa Biblia',h('p',{},'El archivo "'+f.name+'" no está en un formato que yo entienda. Sirven: Zefania XML, OSIS XML, JSON, o texto con una línea por versículo ("Juan 3:16 Porque de tal manera…"). Si es un .bib de Holyrics cifrado, exporta la versión desde otro programa o descárgala en XML.'),[h('button',{class:'u-btn pri',type:'button',onclick:function(){var m=document.querySelector('.u-modal:last-child');if(m)m.remove()}},'Entendido')],true)});
+    e.target.value=''}});
+  IDB.keys().then(function(ks){
+    sel.innerHTML='';
+    if(!ks.length)sel.appendChild(h('option',{value:''},'Ninguna Biblia cargada'));
+    ks.forEach(function(k){sel.appendChild(h('option',{value:k,selected:k===D.set.bible?'':null},k))});
+    if(ks.length&&ks.indexOf(D.set.bible)<0){D.set.bible=ks[0];save()}
+  }).catch(function(){});
+  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Versión'),sel));
+  b.appendChild(h('div',{class:'ts-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Cargar Biblia'),h('button',{class:'u-btn sm',type:'button',onclick:function(){if(!D.set.bible)return;API.ask('¿Quitar la versión '+D.set.bible+' de esta computadora?','Quitar').then(function(ok){if(!ok)return;IDB.del(D.set.bible).then(function(){delete bibleCache[D.set.bible];D.set.bible='';save();drawLib()})})}},'Quitar'),file));
+  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Buscar pasaje'),h('div',{class:'ts-row'},q,h('button',{class:'u-btn pri sm',type:'button',onclick:go},'Buscar'))));
+  b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:function(){editItem({kind:'verso',ref:'',text:''},function(it){C.item={kind:'free'};C.cards=[{kind:'verso',label:it.ref||'Versículo',text:{kind:'verso',ref:it.ref,text:it.text,ver:''}}];drawCards();goCard(0)},'Escribir un versículo a mano')}},'Escribir versículo a mano'));
+  b.appendChild(h('p',{class:'ts-hint'},'La Biblia se guarda en esta computadora. Formatos: Zefania o OSIS (XML), JSON, texto, y .bib si no está cifrado.'));
+  if(C.passage)b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:function(){C.passage.verses.forEach(function(v){D.sermon.items.push({id:uid(),kind:'verso',ref:v.ref,text:v.text,ver:C.passage.ver})});save();API.toast('Pasaje agregado a la prédica')}},'+ Agregar este pasaje a la prédica'));
+}
+function findPassage(q){
+  var r=parseRef(q);if(!r){API.toast('No entendí la cita. Prueba así: Juan 3:16 o Salmos 23');return}
+  loadBible(D.set.bible).then(function(bb){
+    if(!bb){API.toast('Primero carga una Biblia (botón Cargar Biblia).');return}
+    var B=bb.books[r.b],ch=B&&B.ch[r.c-1];
+    if(!ch){API.toast('Esa versión no trae '+BOOKS[r.b]+' '+r.c+'.');return}
+    var v1=r.v1||1,v2=r.v1?Math.min(r.v2,ch.length):ch.length,vs=[];
+    for(var v=v1;v<=v2;v++)if(ch[v-1])vs.push({ref:BOOKS[r.b]+' '+r.c+':'+v,text:ch[v-1]});
+    if(!vs.length){API.toast('No encontré esos versículos.');return}
+    C.passage={ver:D.set.bible,verses:vs};
+    C.item={kind:'bible'};
+    C.cards=vs.map(function(x){return {kind:'verso',label:x.ref,text:{kind:'verso',ref:x.ref,text:x.text,ver:D.set.bible}}});
+    C.live=-1;drawCards();drawLib();
+  });
+}
+
+var ITEM_NAMES={titulo:'Título',punto:'Punto',verso:'Versículo',texto:'Texto',imagen:'Imagen'};
+function itemText(it){
+  if(it.kind==='titulo')return {kind:'titulo',eyebrow:it.eyebrow||'Prédica',title:it.title,sub:it.sub};
+  if(it.kind==='punto')return {kind:'punto',n:it.n,text:it.text};
+  if(it.kind==='verso')return {kind:'verso',ref:it.ref,text:it.text,ver:it.ver||''};
+  if(it.kind==='imagen')return {kind:'imagen',src:it.src};
+  return {kind:'texto',text:it.text};
+}
+function itemLabel(it){return (it.kind==='titulo'?it.title:it.kind==='verso'?it.ref:it.kind==='imagen'?'Imagen':it.text||'').replace(/\*/g,'').split('\n')[0]||ITEM_NAMES[it.kind]}
+function sermonCards(){return D.sermon.items.map(function(it){return {kind:'predica',label:ITEM_NAMES[it.kind]+' · '+itemLabel(it),text:itemText(it),item:it}})}
+function libSermon(b){
+  var ti=h('input',{class:'u-in',type:'text',placeholder:'Nombre de la prédica',value:D.sermon.title||'',oninput:function(e){D.sermon.title=e.target.value;save()}});
+  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Prédica'),ti));
+  var ul=h('ol',{class:'ts-list'});
+  D.sermon.items.forEach(function(it,i){
+    ul.appendChild(h('li',{class:'ts-sitem'},
+      h('button',{type:'button',class:'ts-li',onclick:function(){openSermon();goCard(i)}},h('b',{},itemLabel(it)),h('small',{},ITEM_NAMES[it.kind])),
+      h('div',{class:'ts-mini-acts'},
+        h('button',{type:'button',title:'Subir',onclick:function(){if(i>0){var a=D.sermon.items;a.splice(i-1,0,a.splice(i,1)[0]);save();drawLib();openSermon()}}},'▴'),
+        h('button',{type:'button',title:'Bajar',onclick:function(){var a=D.sermon.items;if(i<a.length-1){a.splice(i+1,0,a.splice(i,1)[0]);save();drawLib();openSermon()}}},'▾'),
+        h('button',{type:'button',title:'Editar',onclick:function(){editItem(it,function(){save();drawLib();openSermon()})}},'✎'),
+        h('button',{type:'button',title:'Quitar',onclick:function(){D.sermon.items.splice(i,1);save();drawLib();openSermon()}},'✕'))));
+  });
+  if(!D.sermon.items.length)ul.appendChild(h('li',{class:'ts-empty'},'Todavía no hay diapositivas. Agrega el título, los puntos y los versículos.'));
+  b.appendChild(ul);
+  b.appendChild(h('div',{class:'ts-row wrap'},['titulo','punto','verso','texto','imagen'].map(function(k){return h('button',{class:'u-btn sm',type:'button',onclick:function(){var it={id:uid(),kind:k};if(k==='titulo'){it.title=D.sermon.title||'';it.eyebrow='Prédica'}if(k==='punto')it.n=String(D.sermon.items.filter(function(x){return x.kind==='punto'}).length+1);editItem(it,function(){D.sermon.items.push(it);save();drawLib();openSermon()})}},'+ '+ITEM_NAMES[k])})));
+  b.appendChild(h('div',{class:'ts-row'},h('button',{class:'u-btn pri sm',type:'button',onclick:openSermon},'Ver la prédica'),h('button',{class:'u-btn sm danger',type:'button',onclick:function(){API.ask('¿Empezar una prédica nueva? Se borran las diapositivas de esta.','Empezar de nuevo').then(function(ok){if(ok){D.sermon={title:'',items:[]};save();drawLib();if(C.item&&C.item.kind==='sermon')openSermon()}})}},'Nueva')));
+}
+function openSermon(){C.item={kind:'sermon'};var keep=C.live;C.cards=sermonCards();C.live=keep<C.cards.length?keep:-1;drawCards()}
+function editItem(it,done,title){
+  var f={},form=h('div',{class:'ts-form'});
+  function field(k,lab,multi,ph){var e=multi?h('textarea',{class:'u-ta',rows:multi,placeholder:ph||''}):h('input',{class:'u-in',type:'text',placeholder:ph||''});e.value=it[k]||'';f[k]=e;form.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},lab),e))}
+  if(it.kind==='titulo'){field('eyebrow','Arriba (pequeño)',0,'Prédica');field('title','Título',2);field('sub','Debajo',0,'Predicador o serie')}
+  else if(it.kind==='punto'){field('n','Número o letra',0,'1');field('text','Texto',4)}
+  else if(it.kind==='verso'){field('ref','Cita',0,'Juan 3:16');field('text','Texto',5);field('ver','Versión',0,'RVR1960')}
+  else if(it.kind==='texto'){field('text','Texto',5)}
+  else if(it.kind==='imagen'){
+    var img=h('img',{class:'ts-imgpv',src:it.src||null,alt:''});
+    var inp=h('input',{type:'file',accept:'image/*',onchange:function(e){var file=e.target.files[0];if(!file)return;shrink(file,1600).then(function(u){it.src=u;img.src=u})}});
+    form.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Imagen'),inp,img));
+  }
+  form.appendChild(h('p',{class:'ts-hint'},'Pon una palabra entre *asteriscos* para que brille.'));
+  var close=API.dlg(title||(ITEM_NAMES[it.kind]||'Diapositiva'),form,[
+    h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar'),
+    h('button',{class:'u-btn pri',type:'button',onclick:function(){Object.keys(f).forEach(function(k){it[k]=f[k].value});close();done(it)}},'Listo')]);
+}
+function shrink(file,max){
+  return new Promise(function(res){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.82))};im.src=u});
+}
+
+function libDeck(b){
+  b.appendChild(h('p',{class:'ts-hint'},'Son las diapositivas vigentes de la sección Anuncios. Las que ya pasaron no salen.'));
+  b.appendChild(h('button',{class:'u-btn pri',type:'button',onclick:function(){deckDirty=true;ensureDeck().then(function(){openDeck();API.toast('Anuncios listos en las pantallas')})}},S.deck?(deckDirty?'Actualizar anuncios (hubo cambios)':'Volver a enviar anuncios'):'Enviar anuncios a las pantallas'));
+  if(S.deck)b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:openDeck},'Ver la lista'));
+}
+function openDeck(){C.item={kind:'deck'};C.cards=deckNames.map(function(n,i){return {kind:'anuncio',label:(i<9?'0':'')+(i+1)+' · '+n,i:i}});C.live=S.show==='anuncios'&&S.deck?S.deck.i:-1;drawCards()}
+
+/* ---------- Centro: pantallas del elemento elegido ---------- */
+function drawCards(soft){
+  var M=el.mid;if(!M)return;
+  if(soft&&M.querySelector('.ts-cards')){[].forEach.call(M.querySelectorAll('.ts-cardbtn'),function(b,i){b.classList.toggle('live',i===C.live&&S.show!=='fondo')});return}
+  M.innerHTML='';
+  var title='',acts=[];
+  if(!C.item){
+    M.appendChild(h('div',{class:'ts-welcome'},h('h2',{},'Elige qué vas a proyectar'),h('p',{},'A la izquierda: una canción, un pasaje de la Biblia, la prédica o los anuncios. Aquí aparecen sus pantallas; haz clic en una para mandarla en vivo.'),
+      h('ul',{class:'ts-keys'},h('li',{},h('kbd',{},'→'),' o ',h('kbd',{},'Espacio'),' siguiente'),h('li',{},h('kbd',{},'←'),' anterior'),h('li',{},h('kbd',{},'1'),'–',h('kbd',{},'6'),' intensidad'),h('li',{},h('kbd',{},'D'),' descanso'),h('li',{},h('kbd',{},'B'),' negro'),h('li',{},h('kbd',{},'C'),' solo fondo'))));
+    return;
+  }
+  if(C.item.kind==='song'){var s=C.item.song;title=s.title;acts.push(h('button',{class:'u-btn sm',type:'button',onclick:function(){editSong(s)}},'Editar letra'))}
+  else if(C.item.kind==='bible'||C.item.kind==='free')title=C.cards.length?(C.cards[0].label+(C.cards.length>1?' – '+C.cards[C.cards.length-1].label.split(':').pop():'')):'Biblia';
+  else if(C.item.kind==='sermon')title=D.sermon.title||'Prédica';
+  else if(C.item.kind==='deck')title='Anuncios';
+  M.appendChild(h('div',{class:'ts-midhd'},h('h2',{},title),acts));
+  var grid=h('div',{class:'ts-cards'});
+  var lastSec=-1;
+  C.cards.forEach(function(c,i){
+    if(c.kind==='letra'&&c.sec!==lastSec){
+      lastSec=c.sec;
+      var secIdx=c.sec,song=C.item.song;
+      grid.appendChild(h('div',{class:'ts-sechd'},h('b',{},c.secName),
+        h('button',{type:'button',class:'ts-lvl l'+c.level,title:'Intensidad de esta sección. Clic para cambiarla.',onclick:function(){var cur=c.level%6+1;song.levels=song.levels||{};song.levels[secIdx]=cur;save();var live=C.live;C.cards=parseSong(song);C.live=live;drawCards();if(C.live>=0&&C.cards[C.live].sec===secIdx&&D.set.auto)setLevel(cur)}},c.level+' · '+LEVELS[c.level-1])));
+    }
+    var body;
+    if(c.kind==='letra')body=h('span',{class:'tx'},c.lines.join('\n').replace(/\*/g,''));
+    else if(c.kind==='verso')body=h('span',{class:'tx'},h('b',{},c.label),'\n'+String(c.text.text).replace(/\*/g,''));
+    else if(c.kind==='predica'){var t=c.text;body=t.kind==='imagen'?h('img',{src:t.src,alt:''}):h('span',{class:'tx'},h('b',{},ITEM_NAMES[c.item.kind]),'\n'+(t.title||t.text||'').replace(/\*/g,'')+(t.ref?'\n'+t.ref:''))}
+    else body=h('span',{class:'tx'},c.label);
+    grid.appendChild(h('button',{type:'button',class:'ts-cardbtn'+(i===C.live&&S.show!=='fondo'?' live':''),onclick:function(){goCard(i)}},body));
+  });
+  if(!C.cards.length)grid.appendChild(h('p',{class:'ts-empty'},'No hay pantallas todavía.'));
+  M.appendChild(grid);
+}
+
+/* Cuando llega un estado de otra computadora (por ejemplo Arpa por la red), la consola lo muestra */
+Link.onRemote=function(st){S=Object.assign(S,st);if(preview)preview.apply(S);drawLiveBar()};
+
+/* =====================================================================
+   GUÍA (sale al abrir)
+   ===================================================================== */
+function openGuide(){
+  var box=h('div',{class:'ts-guide'});
+  var close=API.dlg('Taber',box,null);
+  var dlgEl=box.parentNode;dlgEl.classList.add('ts-gdlg');
+  function step(n,q,opts,extra){
+    box.innerHTML='';
+    box.appendChild(h('div',{class:'ts-gstep'},'Paso '+n));
+    box.appendChild(h('p',{class:'ts-gq'},q));
+    if(extra)box.appendChild(extra);
+    if(opts)box.appendChild(h('div',{class:'ts-gopts'},opts.map(function(o){return h('button',{class:'ts-gopt'+(o.pri?' pri':''),type:'button',onclick:o.go},h('b',{},o.t),o.d?h('span',{},o.d):null)})));
+  }
+  function s1(){step(1,'¿Abriste esto para crear anuncios, o porque usarás las pantallas sin la computadora de alabanza?',[
+    {t:'Crear anuncios',d:'Armar las diapositivas de la semana desde WhatsApp',go:function(){close();setMode('anuncios')}},
+    {t:'Usar las pantallas',d:'Letras, Biblia, prédica y fondos, sin la computadora de alabanza',pri:true,go:s2}])}
+  function s2(){step(2,'Okay. ¿Conectarás las pantallas por IP o por cable?',[
+    {t:'Por IP',d:'Por la red Wi‑Fi: televisores, otra computadora o el OBS',pri:true,go:sIP},
+    {t:'Por cable',d:'El proyector va conectado por HDMI a esta computadora',go:sCable},
+    {t:'← Atrás',go:s1}])}
+  function sCable(){
+    step(3,'Conecta el proyector por HDMI a esta computadora.',null,h('ol',{class:'ts-gsteps'},
+      h('li',{},'Pulsa ',h('kbd',{},'Windows'),' + ',h('kbd',{},'P'),' y elige ',h('b',{},'Extender'),'.'),
+      h('li',{},'Pulsa ',h('b',{},'Abrir pantalla'),'. Si la ventana nueva no sale ya en el proyector, arrástrala hasta allá.'),
+      h('li',{},'Haz doble clic dentro de esa ventana para ponerla en pantalla completa.'),
+      h('li',{},'Vuelve a esta ventana y maneja todo desde aquí. No cierres la de la pantalla.')));
+    box.appendChild(h('div',{class:'ts-gopts'},
+      h('button',{class:'ts-gopt pri',type:'button',onclick:function(){Link.openWindow('pantalla')}},h('b',{},'Abrir pantalla')),
+      h('button',{class:'ts-gopt',type:'button',onclick:function(){close();setMode('pantallas')}},h('b',{},'Listo, ir a Pantallas')),
+      h('button',{class:'ts-gopt',type:'button',onclick:s2},h('b',{},'← Atrás'))));
+  }
+  function sIP(){
+    if(Link.srv){
+      var ip=(Link.srv.ips||[])[0]||'(no encontré la IP)',port=Link.srv.port;
+      var st=h('p',{class:'ts-state'});
+      var upd=function(){var n=Link.count();st.className='ts-state'+(n?' ok':'');st.textContent=n?('✓ '+n+(n===1?' pantalla conectada':' pantallas conectadas')):'Esperando que se conecte una pantalla…'};
+      Link.on(upd);
+      var extra=h('div',{},
+        h('div',{class:'ts-bigurl'},'http://'+ip+':'+port+'/pantalla'),
+        h('p',{class:'ts-gwarn'},'Asegúrate de que estén en la misma red Wi‑Fi.'),st,
+        (Link.srv.ips||[]).length>1?h('p',{class:'ts-hint'},'Si esa no abre, prueba: '+Link.srv.ips.slice(1).map(function(x){return 'http://'+x+':'+port+'/pantalla'}).join('  ·  ')):null,
+        h('p',{class:'ts-hint'},'Para OBS en esta computadora: agrega una Fuente de navegador con ',h('b',{},'http://localhost:'+port+'/obs'),' (letras con fondo transparente).'),
+        h('p',{class:'ts-hint'},'Si Windows pregunta por el Firewall la primera vez, pulsa Permitir en redes privadas.'));
+      upd();
+      step(3,'Bueno: ve al navegador de la pantalla y pon esta dirección.',[
+        {t:'Listo, ir a Pantallas',pri:true,go:function(){close();setMode('pantallas')}},
+        {t:'← Atrás',go:s2}],extra);
+    }else{
+      var ex=h('div',{},h('ol',{class:'ts-gsteps'},
+        h('li',{},'En esta computadora abre el programa ',h('b',{},'Taber Screens'),' (TaberScreens.exe, o "Iniciar Taber Screens").'),
+        h('li',{},'Se abrirá Taber solo en el navegador, en ',h('b',{},'http://localhost:'+PORT),'.'),
+        h('li',{},'Allí te saldrá la dirección que tienes que poner en el navegador de cada pantalla.')),
+        h('p',{class:'ts-hint'},'Ahora mismo abriste Taber desde internet; desde aquí no se pueden mandar las letras por la red.'));
+      step(3,'Para conectar por IP o localhost, Taber tiene que abrirse desde el programa Taber Screens.',[
+        {t:'Ya lo abrí: ir a localhost',pri:true,go:function(){location.href='http://localhost:'+PORT+'/'}},
+        {t:'Mejor por cable',go:sCable},
+        {t:'← Atrás',go:s2}],ex);
+    }
+  }
+  s1();
+}
+
+/* =====================================================================
+   ARRANQUE
+   ===================================================================== */
+function boot(){
+  if(window.TS_IS_OUTPUT){startOutput();return}
+  if(!$('.u-app'))return;
+  API.onChange=function(){if(S.deck)deckDirty=true};
+  build();
+  Link.init().then(function(srv){
+    S.rest=restState();
+    push();
+    if(srv)document.body.classList.add('ts-served');
+    openGuide();
+  });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else setTimeout(boot,0);
+})();
