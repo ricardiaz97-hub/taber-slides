@@ -447,7 +447,7 @@ function drawConn(){
   if(Link.srv){
     var ip=(Link.srv.ips||[])[0];
     el.conn.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' pantalla conectada':' pantallas conectadas')):'Esperando pantallas…'));
-    if(ip)el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'Dirección para las pantallas'),h('b',{},'http://'+ip+':'+Link.srv.port+'/pantalla')));
+    if(ip)el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'Dirección para las pantallas'),h('b',{},'http://'+ip+':'+Link.srv.port)));
     el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'OBS en esta computadora (letras con fondo transparente)'),h('b',{},'http://localhost:'+Link.srv.port+'/obs')));
   }else{
     el.conn.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' ventana de pantalla abierta':' ventanas de pantalla abiertas')):'Ninguna pantalla abierta'));
@@ -679,9 +679,9 @@ function openGuide(){
       var upd=function(){var n=Link.count();st.className='ts-state'+(n?' ok':'');st.textContent=n?('✓ '+n+(n===1?' pantalla conectada':' pantallas conectadas')):'Esperando que se conecte una pantalla…'};
       Link.on(upd);
       var extra=h('div',{},
-        h('div',{class:'ts-bigurl'},'http://'+ip+':'+port+'/pantalla'),
+        h('div',{class:'ts-bigurl'},'http://'+ip+':'+port),
         h('p',{class:'ts-gwarn'},'Asegúrate de que estén en la misma red Wi‑Fi.'),st,
-        (Link.srv.ips||[]).length>1?h('p',{class:'ts-hint'},'Si esa no abre, prueba: '+Link.srv.ips.slice(1).map(function(x){return 'http://'+x+':'+port+'/pantalla'}).join('  ·  ')):null,
+        (Link.srv.ips||[]).length>1?h('p',{class:'ts-hint'},'Si esa no abre, prueba: '+Link.srv.ips.slice(1).map(function(x){return 'http://'+x+':'+port}).join('  ·  ')):null,
         h('p',{class:'ts-hint'},'Para OBS en esta computadora: agrega una Fuente de navegador con ',h('b',{},'http://localhost:'+port+'/obs'),' (letras con fondo transparente).'),
         h('p',{class:'ts-hint'},'Si Windows pregunta por el Firewall la primera vez, pulsa Permitir en redes privadas.'));
       upd();

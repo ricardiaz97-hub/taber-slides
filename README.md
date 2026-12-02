@@ -33,7 +33,7 @@ Proyector por HDMI → Windows + P → Extender → botón **Abrir pantalla** �
 
 ### Conectar por IP (Wi-Fi) u OBS
 1. En la computadora de la iglesia abre **TaberScreens.exe** (o `Iniciar Taber Screens.bat`, que usa Node.js si no está el .exe). Se abre Taber en `http://localhost:7777`.
-2. La guía muestra la dirección para las pantallas, por ejemplo `http://192.168.1.20:7777/pantalla`. Ponla en el navegador de cada pantalla. Tienen que estar en la misma red Wi-Fi.
+2. La guía muestra la dirección para las pantallas, por ejemplo `http://192.168.1.20:7777` (desde otro aparato abre la pantalla sola; `/pantalla` también sirve, y `/consola` para controlar desde otro aparato). Ponla en el navegador de cada pantalla. Tienen que estar en la misma red Wi-Fi.
 3. OBS: Fuente de navegador con `http://localhost:7777/obs` (letras abajo con fondo transparente).
 4. La primera vez Windows pregunta por el Firewall: Permitir en redes privadas.
 

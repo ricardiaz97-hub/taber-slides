@@ -60,6 +60,9 @@ const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x');const p=u.pathname.replace(/\/+$/,'')||'/';
   try{
     if(req.method==='OPTIONS'){return send(res,204,'','text/plain',{'Access-Control-Allow-Methods':'GET,POST','Access-Control-Allow-Headers':'Content-Type'})}
+    /* Desde otro aparato (televisor, otra compu) la dirección corta ya abre la pantalla */
+    const local=/^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress||'');
+    if(req.method==='GET'&&(p==='/'||p==='/index.html')&&!local){res.writeHead(302,{Location:'/pantalla'});return res.end()}
     if(req.method==='GET'&&(p==='/'||p==='/index.html'||p==='/pantalla'||p==='/obs'||p==='/consola')){
       return send(res,200,fs.readFileSync(INDEX),'text/html; charset=utf-8');
     }
@@ -122,9 +125,10 @@ server.listen(PORT,'0.0.0.0',()=>{
   console.log('   TABER SCREENS está funcionando');
   console.log('  ==============================================\n');
   console.log('   Consola (esta computadora):  http://localhost:'+PORT);
-  if(list.length){console.log('\n   En el navegador de cada pantalla pon:');list.forEach((a,i)=>console.log('     '+(i?'o  ':'   ')+'http://'+a+':'+PORT+'/pantalla'))}
+  if(list.length){console.log('\n   En el navegador de cada pantalla pon:');list.forEach((a,i)=>console.log('     '+(i?'o  ':'   ')+'http://'+a+':'+PORT))}
   else console.log('\n   No encontré una red. Conecta esta computadora al Wi-Fi.');
   console.log('\n   OBS (Fuente de navegador):   http://localhost:'+PORT+'/obs');
+  if(list.length)console.log('   Controlar desde otro aparato: http://'+list[0]+':'+PORT+'/consola');
   console.log('\n   Las pantallas tienen que estar en la misma red Wi-Fi.');
   console.log('   No cierres esta ventana mientras dure el culto.\n');
   if(!process.env.NO_BROWSER)openBrowser();
