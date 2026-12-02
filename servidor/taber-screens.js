@@ -73,6 +73,10 @@ const server=http.createServer(async(req,res)=>{
       req.on('close',()=>{clients.delete(c);announce()});
       return;
     }
+    if(p==='/canciones-arpa.json'){
+      for(const d of [path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..'),__dirname]){const f=path.join(d,'canciones-arpa.json');if(fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8')}
+      return send(res,404,'No existe');
+    }
     if(p==='/api/biblias')return send(res,200,JSON.stringify(bibles()),'application/json');
     const bm=/^\/biblia\/([A-Za-z0-9_-]{1,40})\.json$/.exec(p);
     if(bm){const d=findBibleDir(),f=d&&path.join(d,bm[1]+'.json');if(f&&fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8');return send(res,404,'No existe')}
