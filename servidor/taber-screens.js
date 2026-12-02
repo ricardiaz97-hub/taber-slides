@@ -16,6 +16,20 @@ function findIndex(){
   return null;
 }
 const INDEX=findIndex();
+/* Biblias en el formato de Arpa: carpeta "biblia" junto al programa (copiada de Stageline/utilities/biblia) */
+function findBibleDir(){
+  const near=[path.join(path.dirname(process.execPath),'biblia'),path.join(process.cwd(),'biblia'),path.join(__dirname,'..','biblia'),path.join(__dirname,'biblia')];
+  for(const p of near){try{if(fs.statSync(p).isDirectory())return p}catch(e){}}
+  return null;
+}
+function bibles(){
+  const d=findBibleDir();if(!d)return [];
+  return fs.readdirSync(d).filter(f=>/^[A-Za-z0-9_-]{1,40}\.json$/.test(f)).map(f=>{
+    const id=f.slice(0,-5);let name=id,short='';
+    try{const head=fs.readFileSync(path.join(d,f),'utf8').slice(0,400);const n=/"name"\s*:\s*"([^"]*)"/.exec(head),s=/"short"\s*:\s*"([^"]*)"/.exec(head);if(n)name=n[1];if(s)short=s[1]}catch(e){}
+    return {id,name,short};
+  });
+}
 if(!INDEX){console.error('No encontré index.html. Pon este programa en la misma carpeta que index.html de Taber.');process.exit(1)}
 
 let state=null,deck='',deckType='text/html; charset=utf-8';
@@ -59,6 +73,9 @@ const server=http.createServer(async(req,res)=>{
       req.on('close',()=>{clients.delete(c);announce()});
       return;
     }
+    if(p==='/api/biblias')return send(res,200,JSON.stringify(bibles()),'application/json');
+    const bm=/^\/biblia\/([A-Za-z0-9_-]{1,40})\.json$/.exec(p);
+    if(bm){const d=findBibleDir(),f=d&&path.join(d,bm[1]+'.json');if(f&&fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8');return send(res,404,'No existe')}
     if(p==='/api/state'&&req.method==='GET')return send(res,200,JSON.stringify(state||{}),'application/json');
     if(p==='/api/state'&&req.method==='POST'){
       const b=await readBody(req,8e6);const st=JSON.parse(b.toString('utf8'));

@@ -2523,7 +2523,7 @@ function unzipFirst(u){
   return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
 }
 function parseBibleText(t){
-  t=String(t||'').replace(/^﻿/,'');var s=t.trim(),books=[];
+  t=String(t||'').replace(/^﻿/,'');var s=t.trim(),books=[],j=null;
   function put(bi,c,v,text){if(bi<0||!c||!v)return;var b=books[bi]||(books[bi]={n:BOOKS[bi],ch:[]});var ch=b.ch[c-1]||(b.ch[c-1]=[]);ch[v-1]=String(text).replace(/\s+/g,' ').trim()}
   if(s[0]==='<'){
     var doc=new DOMParser().parseFromString(s,'text/xml');
@@ -2537,13 +2537,13 @@ function parseBibleText(t){
       }
     }
   }else if(s[0]==='{'||s[0]==='['){
-    var j=JSON.parse(s),arr=Array.isArray(j)?j:(j.books||j.libros||j.bible||[]);
-    if(Array.isArray(arr))arr.forEach(function(B,i){var bi=i;if(B.name||B.nombre){var k=bookIndex(B.name||B.nombre);if(k>=0)bi=k}(B.chapters||B.capitulos||[]).forEach(function(C,ci){(Array.isArray(C)?C:(C.verses||[])).forEach(function(V,vi){put(bi,ci+1,vi+1,typeof V==='string'?V:(V.text||V.texto||''))})})});
+    j=JSON.parse(s);var arr=Array.isArray(j)?j:(j.books||j.libros||j.bible||[]);
+    if(Array.isArray(arr))arr.forEach(function(B,i){var bi=i;var bn=B.name||B.nombre||B.n;if(bn&&arr.length!==66){var k=bookIndex(bn);if(k>=0)bi=k}(B.chapters||B.capitulos||B.c||[]).forEach(function(C,ci){(Array.isArray(C)?C:(C.verses||[])).forEach(function(V,vi){put(bi,ci+1,vi+1,typeof V==='string'?V:(V.text||V.texto||''))})})});
   }else{
     s.split(/\r?\n/).forEach(function(l){var m=/^\s*((?:[123]\s*)?[^\d\t|]+?)\s*[\t|]?\s*(\d+)\s*[:.\t|]\s*(\d+)\s*[\t|.\-]?\s+(.+)$/.exec(l);if(m)put(bookIndex(m[1]),+m[2],+m[3],m[4])});
   }
   var n=0;books.forEach(function(b){if(b)n++});
-  return n?{books:books}:null;
+  return n?{books:books,full:j&&!Array.isArray(j)?(j.name||''):'',short:j&&!Array.isArray(j)?(j.short||''):''}:null;
 }
 var bibleCache={};
 function loadBible(name){if(!name)return Promise.resolve(null);if(bibleCache[name])return Promise.resolve(bibleCache[name]);return IDB.get(name).then(function(b){if(b)bibleCache[name]=b;return b})}
@@ -2743,7 +2743,7 @@ function libBible(b){
   var file=h('input',{type:'file',accept:'.bib,.xml,.json,.txt,.zip,.gz,.osis',hidden:true,onchange:function(e){
     var f=e.target.files[0];if(!f)return;var name=f.name.replace(/\.[^.]+$/,'');
     API.toast('Leyendo '+f.name+'…');
-    readBible(f).then(function(bb){bb.name=name;return IDB.put(name,bb).then(function(){bibleCache[name]=bb;D.set.bible=name;save();drawLib();var n=0;bb.books.forEach(function(x){if(x)n++});API.toast('Biblia '+name+' lista ('+n+' libros).')})})
+    readBible(f).then(function(bb){if(bb.short)name=bb.short;bb.name=name;return IDB.put(name,bb).then(function(){bibleCache[name]=bb;D.set.bible=name;save();drawLib();var n=0;bb.books.forEach(function(x){if(x)n++});API.toast('Biblia '+name+' lista ('+n+' libros).')})})
       .catch(function(){API.dlg('No pude leer esa Biblia',h('p',{},'El archivo "'+f.name+'" no está en un formato que yo entienda. Sirven: Zefania XML, OSIS XML, JSON, o texto con una línea por versículo ("Juan 3:16 Porque de tal manera…"). Si es un .bib de Holyrics cifrado, exporta la versión desde otro programa o descárgala en XML.'),[h('button',{class:'u-btn pri',type:'button',onclick:function(){var m=document.querySelector('.u-modal:last-child');if(m)m.remove()}},'Entendido')],true)});
     e.target.value=''}});
   IDB.keys().then(function(ks){
@@ -2768,9 +2768,9 @@ function findPassage(q){
     var v1=r.v1||1,v2=r.v1?Math.min(r.v2,ch.length):ch.length,vs=[];
     for(var v=v1;v<=v2;v++)if(ch[v-1])vs.push({ref:BOOKS[r.b]+' '+r.c+':'+v,text:ch[v-1]});
     if(!vs.length){API.toast('No encontré esos versículos.');return}
-    C.passage={ver:D.set.bible,verses:vs};
+    var vl=bb.short||D.set.bible;C.passage={ver:vl,verses:vs};
     C.item={kind:'bible'};
-    C.cards=vs.map(function(x){return {kind:'verso',label:x.ref,text:{kind:'verso',ref:x.ref,text:x.text,ver:D.set.bible}}});
+    C.cards=vs.map(function(x){return {kind:'verso',label:x.ref,text:{kind:'verso',ref:x.ref,text:x.text,ver:vl}}});
     C.live=-1;drawCards();drawLib();
   });
 }
@@ -2934,6 +2934,23 @@ function openGuide(){
   s1();
 }
 
+/* Las Biblias de Arpa (carpeta biblia junto a TaberScreens.exe) se guardan solas en esta computadora */
+function syncServerBibles(){
+  fetch('/api/biblias',{cache:'no-store'}).then(function(r){return r.ok?r.json():[]}).then(function(list){
+    return IDB.keys().then(function(have){
+      var todo=(list||[]).filter(function(v){return have.indexOf(v.short||v.id)<0});
+      if(!todo.length)return;
+      API.toast('Trayendo '+todo.length+(todo.length===1?' Biblia':' Biblias')+' de Arpa…');
+      return todo.reduce(function(p,v){return p.then(function(){
+        return fetch('/biblia/'+encodeURIComponent(v.id)+'.json').then(function(r){return r.text()}).then(function(t){
+          var bb=parseBibleText(t);if(!bb)return;var name=bb.short||v.short||v.id;bb.name=name;
+          return IDB.put(name,bb).then(function(){bibleCache[name]=bb;if(!D.set.bible){D.set.bible=name;save()}});
+        });
+      })},Promise.resolve()).then(function(){API.toast('Biblias listas: '+todo.map(function(v){return v.short||v.id}).join(', '));if(C.tab==='biblia')drawLib()});
+    });
+  }).catch(function(){});
+}
+
 /* =====================================================================
    ARRANQUE
    ===================================================================== */
@@ -2943,6 +2960,7 @@ function boot(){
   API.onChange=function(){if(S.deck)deckDirty=true};
   build();
   Link.init().then(function(srv){
+    if(srv)syncServerBibles();
     S.rest=restState();
     push();
     if(srv)document.body.classList.add('ts-served');
