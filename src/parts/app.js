@@ -328,11 +328,11 @@ function rsView(s){
   if(!u)return s;
   var d=Object.assign({},s.d);d[k]=u;return Object.assign({},s,{d:d});
 }
-/* Permanecemos: Cine Verde en todas las fotos; Destello solo en fotos de fondo 16:9 */
+/* Permanecemos: Cine Verde y Destello en todas las fotos */
 function pmView(s){
   if(!s.d||s.d.rs===false)return s;
   var k=PHOTO_FIELD[s.type],src=k&&s.d[k];if(!src)return s;
-  var wide=k==='bg',o={fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,aspect:wide?16/9:0,destello:wide&&s.d.dest!==false,maxSide:1600};
+  var wide=k==='bg',o={fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,aspect:wide?16/9:0,destello:s.d.dest!==false,maxSide:1600};
   var u=PM.get(src,PM.lookOf(P),o)||PM.lastFor(src);
   if(!u)return s;
   var d=Object.assign({},s.d);d[k]=u;return Object.assign({},s,{d:d});
@@ -629,7 +629,7 @@ function pmLookSec(){
     file,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},name?'Cambiar LUT':'Cargar LUT (.cube)'),name?h('button',{class:'u-btn sm',type:'button',onclick:function(){PM.clearLut();renderAll(false)}},'Quitar LUT'):null),
     pmSlider('LUT','lut','60 % es el valor del manual.'),
     pmSlider('Toque verde','verde','35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'),
-    h('label',{class:'u-chk',for:'pm-dest'},h('input',{type:'checkbox',id:'pm-dest',checked:L.destello,onchange:function(e){P.pmLook=P.pmLook||{};P.pmLook.destello=e.target.checked;scheduleSave();renderAll(false)}}),'Destello en fotos de fondo 16:9'),
+    h('label',{class:'u-chk',for:'pm-dest'},h('input',{type:'checkbox',id:'pm-dest',checked:L.destello,onchange:function(e){P.pmLook=P.pmLook||{};P.pmLook.destello=e.target.checked;scheduleSave();renderAll(false)}}),'Destello en las fotos'),
     pmSlider('Bloom','bloom'),pmSlider('Estela','estela'),pmSlider('Prisma','prisma'),pmSlider('Aberración cromática','ca'),pmSlider('Grano','grano'),
     h('button',{class:'u-btn sm',type:'button',onclick:function(){delete P.pmLook;scheduleSave();renderAll(false)}},'Volver a los valores del manual')]);
 }
@@ -637,7 +637,7 @@ function pmPhotoSec(s){
   var k=PHOTO_FIELD[s.type],src=s.d[k],nodes=[];
   nodes.push(h('label',{class:'u-chk',for:'pm-on-'+s.id},h('input',{type:'checkbox',id:'pm-on-'+s.id,checked:s.d.rs!==false,onchange:function(e){s.d.rs=e.target.checked;scheduleSave();renderAll(false)}}),'Aplicar Cine Verde a la foto'));
   if(s.d.rs!==false&&src){
-    if(k==='bg')nodes.push(h('label',{class:'u-chk',for:'pm-dest-'+s.id},h('input',{type:'checkbox',id:'pm-dest-'+s.id,checked:s.d.dest!==false,onchange:function(e){s.d.dest=e.target.checked;scheduleSave();renderPreview(false)}}),'Destello (bloom, estela y prisma)'));
+    nodes.push(h('label',{class:'u-chk',for:'pm-dest-'+s.id},h('input',{type:'checkbox',id:'pm-dest-'+s.id,checked:s.d.dest!==false,onchange:function(e){s.d.dest=e.target.checked;scheduleSave();renderPreview(false)}}),'Destello (bloom, estela y prisma)'));
     var box=h('div',{class:'u-focus',role:'button',tabindex:0,'aria-label':'Toca la persona principal para encuadrar'},h('img',{src:src,alt:''}),h('i',{class:'u-dot'}));
     var dot=box.querySelector('.u-dot');
     function place(){dot.style.left=((s.d.fx==null?.5:s.d.fx)*100)+'%';dot.style.top=((s.d.fy==null?.42:s.d.fy)*100)+'%'}
@@ -683,7 +683,7 @@ function renderPanel(){
   }else{
     var gctx={idp:'p',soft:softUpdate,hard:function(){scheduleSave();renderAll(false)}};
     body.appendChild(sec('Estilo',[
-      h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y las de fondo 16:9, Destello.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
+      h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y el Destello.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
       h('div',{class:'u-field'},h('span',{class:'u-lab'},'Color principal'),accentPicker(P.accent,function(a){P.accent=a;scheduleSave();renderAll(false)},false),h('p',{class:'u-help'},'Cada diapositiva puede cambiarlo en su propio panel.'))]));
     if(P.theme==='resplandor')body.appendChild(rsLookSec());
     if(P.theme==='permanecemos')body.appendChild(pmLookSec());

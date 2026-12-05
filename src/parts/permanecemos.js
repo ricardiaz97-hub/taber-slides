@@ -1,6 +1,6 @@
 /* ===== Permanecemos: tratamiento de foto =====
    Cine Verde = LUT cinematográfico (el .cube que cargue la iglesia, al 60 %) + toque verde de la marca (35 %) + viñeta suave.
-   Destello (solo 16:9) = bloom, estela horizontal, prisma pastel en un borde, aberración cromática y grano fino.
+   Destello (todas las fotos) = bloom, estela horizontal, prisma pastel en un borde, aberración cromática y grano fino.
    Igual que Resplandor: cada foto se procesa UNA vez en el navegador y el resultado es un JPG normal. */
 var PM=(function(){
   var LOOK0={lut:.6,verde:.35,destello:true,bloom:.3,estela:.16,prisma:.10,ca:.35,grano:.5};

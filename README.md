@@ -90,6 +90,6 @@ En `app.js`, dentro de `TYPES`, agrega un objeto con `name`, `desc`, `def()` (va
 
 Al abrir la app aparece un menú con tres opciones: **Anuncios**, **Redes** y **Conectar a pantallas**. El botón «Inicio» de arriba vuelve a ese menú.
 
-- **Redes**: arma historias (1080×1920), posts (1080×1350) y portadas 16:9 (1920×1080) con la marca Permanecemos. Las fotos se retocan con el color **Cine Verde**; las 16:9 llevan además **Destello** (bloom, estela, prisma, aberración y grano). El texto y el logo quedan dentro de la zona segura de las historias. Las fotos solo viven en memoria.
+- **Redes**: arma historias (1080×1920), posts (1080×1350) y portadas 16:9 (1920×1080) con la marca Permanecemos. Todas las fotos se retocan con el color **Cine Verde** y el **Destello** (bloom, estela, prisma, aberración y grano). El texto y el logo quedan dentro de la zona segura de las historias. Las fotos solo viven en memoria.
 - **Lenguaje de diseño Permanecemos**: en Ajustes, junto a Vidrio estelar y Resplandor.
 - **LUT**: el archivo «Colorify Cinematic Standard LUT.cube» no va en este repositorio (es público y el LUT es un recurso comercial). Cada computadora lo carga una vez con «Cargar LUT (.cube)» y queda guardado en el navegador. Sin LUT se aplica solo el toque verde.

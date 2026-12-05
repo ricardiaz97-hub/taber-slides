@@ -4,8 +4,8 @@
 var RD=(function(){
   var API=window.TS_API,h=API.h,LSK='taber-redes';
   var FMT={
-    historia:{name:'Historia',size:'1080×1920',W:1080,H:1920,u:540,area:[0,0,540,960],destello:false},
-    post:{name:'Post',size:'1080×1350 (4:5)',W:1080,H:1350,u:540,area:[0,0,540,520],destello:false},
+    historia:{name:'Historia',size:'1080×1920',W:1080,H:1920,u:540,area:[0,0,540,960],destello:true},
+    post:{name:'Post',size:'1080×1350 (4:5)',W:1080,H:1350,u:540,area:[0,0,540,520],destello:true},
     slide:{name:'16:9',size:'1920×1080',W:1920,H:1080,u:960,area:[0,0,960,540],destello:true}
   };
   var DEF={fmt:'historia',title:'PERMANECEMOS',verse:'«Él mismo os perfeccione, afirme, fortalezca y establezca.»',ref:'1 PEDRO 5 : 10',date:'[ FECHA ]',place:'[ LUGAR ]',logo:true,pmLook:{}};
@@ -148,7 +148,7 @@ var RD=(function(){
   }
   function drawFmt(){
     [].forEach.call(el.fmt.children,function(b){b.setAttribute('aria-selected',b.getAttribute('data-f')===S.fmt?'true':'false')});
-    el.size.textContent=FMT[S.fmt].size+(FMT[S.fmt].destello?' · con Destello':'');
+    el.size.textContent=FMT[S.fmt].size+(look().destello?' · con Destello':'');
   }
   function drawSide(){
     var b=el.side;b.innerHTML='';
@@ -163,8 +163,8 @@ var RD=(function(){
     b.appendChild(lutBox());
     b.appendChild(slider('lut','LUT',1,'60 % es el valor del manual.'));
     b.appendChild(slider('verde','Toque verde',1,'35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'));
-    b.appendChild(h('h2',{class:'u-h'},'Destello (solo 16:9)'));
-    b.appendChild(h('label',{class:'u-chk',for:'rd-dest'},h('input',{type:'checkbox',id:'rd-dest',checked:look().destello,onchange:function(e){S.pmLook=S.pmLook||{};S.pmLook.destello=e.target.checked;save();later(0)}}),'Aplicar Destello en 16:9'));
+    b.appendChild(h('h2',{class:'u-h'},'Destello'));
+    b.appendChild(h('label',{class:'u-chk',for:'rd-dest'},h('input',{type:'checkbox',id:'rd-dest',checked:look().destello,onchange:function(e){S.pmLook=S.pmLook||{};S.pmLook.destello=e.target.checked;save();drawFmt();later(0)}}),'Aplicar Destello'));
     b.appendChild(slider('bloom','Bloom'));
     b.appendChild(slider('estela','Estela'));
     b.appendChild(slider('prisma','Prisma'));
