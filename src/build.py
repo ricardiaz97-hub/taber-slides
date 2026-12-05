@@ -8,7 +8,7 @@ def b64(p): return base64.b64encode(pathlib.Path(p).read_bytes()).decode()
 
 def font_css():
     out=''
-    for fam,name,ws in [('Chakra Petch','chakra-petch',[500,600,700]),('Archivo','archivo',[400,500,600,700,800]),('Noto Serif Display','noto-serif-display',[400])]:
+    for fam,name,ws in [('Chakra Petch','chakra-petch',[500,600,700]),('Archivo','archivo',[400,500,600,700,800]),('Noto Serif Display','noto-serif-display',[400]),('Unbounded','unbounded',[700,900]),('Space Grotesk','space-grotesk',[400,500,700]),('JetBrains Mono','jetbrains-mono',[400,500])]:
         for w in ws:
             out+=f"@font-face{{font-family:'{fam}';font-style:normal;font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{b64(fonts/name/'files'/f'{name}-latin-{w}-normal.woff2')}) format('woff2')}}\n"
     out+=f"@font-face{{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url(data:font/woff2;base64,{b64(fonts/'instrument-serif'/'files'/'instrument-serif-latin-400-italic.woff2')}) format('woff2')}}\n"
@@ -43,9 +43,9 @@ def scope(css,prefix='.deck '):
     return go(css)
 
 logo='data:image/png;base64,'+b64(P/'logo-default.png')
-js=((P/'resplandor.js').read_text(encoding='utf-8')+'\n'+(P/'app.js').read_text(encoding='utf-8')+'\n'+(P/'screens-out.js').read_text(encoding='utf-8')+'\n'+(P/'screens.js').read_text(encoding='utf-8')).replace('%%LOGO%%',logo)
-theme=scope((P/'theme-vidrio.css').read_text(encoding='utf-8'))+'\n'+scope((P/'theme-resplandor.css').read_text(encoding='utf-8'))
-ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')
+js='\n'.join((P/f).read_text(encoding='utf-8') for f in ['resplandor.js','permanecemos.js','app.js','screens-out.js','screens.js','redes.js']).replace('%%LOGO%%',logo)
+theme=scope((P/'theme-vidrio.css').read_text(encoding='utf-8'))+'\n'+scope((P/'theme-resplandor.css').read_text(encoding='utf-8'))+'\n'+scope((P/'theme-permanecemos.css').read_text(encoding='utf-8'))
+ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')+'\n'+(P/'redes.css').read_text(encoding='utf-8')
 body=(P/'body.html').read_text(encoding='utf-8')
 fonts_css=font_css()
 styles=f'<style id="font-css">{fonts_css}</style>\n<style id="theme-css">\n{theme}\n</style>\n<style id="ui-css">\n{ui}\n</style>\n'

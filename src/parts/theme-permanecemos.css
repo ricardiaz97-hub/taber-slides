@@ -1,0 +1,70 @@
+/* Estilo: Permanecemos. La versión "slick" de la campaña: verde casi negro, haz de luz verde, barras al pie,
+   títulos en Unbounded gruesa en mayúsculas, etiquetas en mono y un solo acento amarillo (la astilla del símbolo).
+   Cada selector ya empieza con .deck, así que build.py no le agrega prefijo. Reutiliza los nombres de clase de Vidrio estelar. */
+.deck[data-theme="permanecemos"]{
+  --bg:#030B07;--fg:#F4F8EE;--muted:#B8D8C2;--faint:#8DBA9D;--ink:#030B07;
+  --acc:#FFD60A;--acc-hi:#FFE36B;--acc-deep:#E0B800;--acc-glow:rgba(255,214,10,.45);
+  --acc-s1:rgba(14,154,82,.30);--acc-s2:rgba(14,154,82,.20);--acc-ring:rgba(94,220,148,.30);--acc-ring2:rgba(94,220,148,.12);
+  --pm-green:#0E9A52;--pm-light:#5EDC94;
+  --glass:linear-gradient(160deg,rgba(8,22,14,.86),rgba(3,11,7,.80));
+  --glass-line:rgba(94,220,148,.22);--glass-hi:rgba(238,246,236,.10);--line:rgba(94,220,148,.18);--cut:0px;
+  --f-display:"Unbounded","Archivo","Segoe UI",system-ui,sans-serif;
+  --f-body:"Space Grotesk","Archivo","Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  font-family:var(--f-body)}
+
+/* Fondo: verde casi negro con el haz de luz arriba y las barras verdes al pie */
+.deck[data-theme="permanecemos"] .sky{
+  background:radial-gradient(42% 52% at 50% -8%,rgba(40,200,110,.30),transparent 72%),radial-gradient(70% 40% at 50% 110%,rgba(14,154,82,.22),transparent 70%),linear-gradient(180deg,#06140C,#030B07 60%,#020805)}
+.deck[data-theme="permanecemos"] .sky .stars{display:none}
+.deck[data-theme="permanecemos"] .sky .ring{display:none}
+.deck[data-theme="permanecemos"] .sky::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22%;
+  background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(14,154,82,.42) 22px 34px);
+  -webkit-mask-image:linear-gradient(to top,#000,transparent);mask-image:linear-gradient(to top,#000,transparent)}
+.deck[data-theme="permanecemos"] .sky .grain{opacity:.06}
+
+/* Tipografía */
+.deck[data-theme="permanecemos"] .t-mega,.deck[data-theme="permanecemos"] .t-title{font-family:var(--f-display);font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.98}
+.deck[data-theme="permanecemos"] .t-mega{font-size:calc(var(--mega,168px)*.82)}
+.deck[data-theme="permanecemos"] .t-title{font-size:calc(var(--title,104px)*.86)}
+.deck[data-theme="permanecemos"] .t-big,.deck[data-theme="permanecemos"] .t-mid{font-family:var(--f-body);font-weight:700;letter-spacing:-.01em}
+.deck[data-theme="permanecemos"] .t-sub{font-family:var(--f-body)}
+.deck[data-theme="permanecemos"] .t-label,.deck[data-theme="permanecemos"] .eyebrow,.deck[data-theme="permanecemos"] .live,.deck[data-theme="permanecemos"] .net span,.deck[data-theme="permanecemos"] .cd span{font-family:var(--f-mono);font-weight:500;letter-spacing:.18em}
+.deck[data-theme="permanecemos"] .t-label{color:var(--faint)}
+.deck[data-theme="permanecemos"] .glow{color:var(--acc);text-shadow:none}
+.deck[data-theme="permanecemos"] .acc{color:var(--acc)}
+.deck[data-theme="permanecemos"] .eyebrow{color:var(--acc);font-size:20px}
+.deck[data-theme="permanecemos"] .eyebrow::before{width:12px;height:12px;transform:none;background:var(--acc);box-shadow:none}
+.deck[data-theme="permanecemos"] .lg-sep{background:linear-gradient(180deg,transparent,rgba(94,220,148,.6),transparent)}
+
+/* Paneles: planos, oscuros, con una línea verde fina; nada de vidrio brillante */
+.deck[data-theme="permanecemos"] .glass{clip-path:none;border-radius:0;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:inset 0 0 0 1px var(--glass-line)}
+.deck[data-theme="permanecemos"] .glass::before{display:none}
+.deck[data-theme="permanecemos"] .glass::after{display:none}
+.deck[data-theme="permanecemos"] .shot{clip-path:none;border-radius:0;background:#08160E}
+.deck[data-theme="permanecemos"] .shot::before{display:none}
+.deck[data-theme="permanecemos"] .dia{clip-path:none;border-radius:0;background:var(--acc);color:var(--ink);font-family:var(--f-mono)}
+.deck[data-theme="permanecemos"] .menu li::before{transform:none;border-radius:0;background:var(--acc);box-shadow:none}
+.deck[data-theme="permanecemos"] .ev .day b{color:var(--acc)}
+.deck[data-theme="permanecemos"] .ev .time,.deck[data-theme="permanecemos"] .ev .time small{font-family:var(--f-mono)}
+.deck[data-theme="permanecemos"] .price{color:var(--acc);text-shadow:none;font-family:var(--f-display);font-weight:900}
+.deck[data-theme="permanecemos"] .depart{clip-path:none;border-radius:0;background:var(--acc);color:var(--ink);box-shadow:none}
+.deck[data-theme="permanecemos"] .live i{background:var(--acc);box-shadow:0 0 12px var(--acc)}
+.deck[data-theme="permanecemos"] .verse p{font-family:var(--f-body);font-weight:400}
+.deck[data-theme="permanecemos"] .pane{clip-path:none;border-radius:0;background:var(--glass);box-shadow:inset 0 0 0 1px var(--glass-line),0 0 120px rgba(14,154,82,.22)}
+.deck[data-theme="permanecemos"] .pane::before{display:none}
+.deck[data-theme="permanecemos"] .deco-dia{border-radius:0;transform:none;background:var(--acc);box-shadow:none}
+.deck[data-theme="permanecemos"] .deco-spark{background:linear-gradient(180deg,#fff,var(--pm-light));filter:drop-shadow(0 0 8px rgba(94,220,148,.8))}
+.deck[data-theme="permanecemos"] .hbtn{clip-path:none;border-radius:0}
+.deck[data-theme="permanecemos"] .hbtn[aria-pressed="true"]{background:var(--acc);color:var(--ink)}
+.deck[data-theme="permanecemos"] .progress{background:var(--pm-green);box-shadow:0 0 10px var(--pm-green)}
+
+/* Fondo con foto: la foto ya viene con Cine Verde (y Destello). Degradado al verde casi negro en la franja de abajo (lower third) */
+.deck[data-theme="permanecemos"] .bg img{opacity:1}
+.deck[data-theme="permanecemos"] .bg::after{background:linear-gradient(0deg,rgba(3,11,7,.96) 0%,rgba(3,11,7,.70) 30%,rgba(3,11,7,0) 58%),linear-gradient(90deg,rgba(3,11,7,.70) 0%,rgba(3,11,7,0) 55%),linear-gradient(180deg,rgba(3,11,7,.70),transparent 18%)}
+.deck[data-theme="permanecemos"] .bg.soft::after{background:linear-gradient(180deg,rgba(3,11,7,.30),rgba(3,11,7,.55))}
+.deck[data-theme="permanecemos"] .bg.full::after{background:linear-gradient(0deg,rgba(3,11,7,.92),transparent 40%),linear-gradient(180deg,rgba(3,11,7,.65),transparent 18%)}
+
+.deck[data-theme="permanecemos"].lite .glass,.deck[data-theme="permanecemos"].lite .pane{-webkit-backdrop-filter:none;backdrop-filter:none}
+.deck[data-theme="permanecemos"].lite .glass{background:#08160E}

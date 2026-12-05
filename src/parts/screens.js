@@ -368,20 +368,24 @@ function build(){
   /* Interruptor Anuncios / Pantallas en la barra de arriba */
   var seg=h('div',{class:'ts-seg',role:'tablist','aria-label':'Modo'},
     h('button',{type:'button',role:'tab','data-m':'anuncios','aria-selected':'true',onclick:function(){setMode('anuncios')}},'Anuncios'),
+    h('button',{type:'button',role:'tab','data-m':'redes','aria-selected':'false',onclick:function(){setMode('redes')}},'Redes'),
     h('button',{type:'button',role:'tab','data-m':'pantallas','aria-selected':'false',onclick:function(){setMode('pantallas')}},'Pantallas'));
   var brand=$('.u-brand');brand.parentNode.insertBefore(seg,brand.nextSibling);
+  var homeBtn=h('button',{class:'u-btn sm th-homebtn',type:'button','aria-label':'Volver al menú de inicio',onclick:function(){openHome()}},'Inicio');
+  brand.parentNode.insertBefore(homeBtn,brand);
   el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide()}},'Guía');
   $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
   buildSide();drawLib();drawCards();
   document.addEventListener('keydown',keys);
 }
 function setMode(m){
-  var on=m==='pantallas';
+  var on=m==='pantallas',rd=m==='redes';
   [].forEach.call(document.querySelectorAll('.ts-seg button'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-m')===m?'true':'false')});
-  $('.u-cols').hidden=on;$('#tsConsole').hidden=!on;$('#pname').hidden=on;
-  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){if(b!==el.guideBtn)b.hidden=on});
-  $('.u-brand small').textContent=on?'Pantallas y prédica':'Creador de diapositivas';
-  document.body.classList.toggle('ts-mode',on);
+  $('.u-cols').hidden=on||rd;$('#tsConsole').hidden=!on;$('#pname').hidden=on||rd;
+  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=b===el.guideBtn?rd:(on||rd)});
+  if(window.RD)RD.show(rd);
+  $('.u-brand small').textContent=on?'Pantallas y prédica':rd?'Historias, posts y portadas':'Creador de diapositivas';
+  document.body.classList.toggle('ts-mode',on);document.body.classList.toggle('rd-mode',rd);
   if(on&&!preview){var pvIn=document.createElement('div');el.pv.appendChild(pvIn);preview=OUTM.Out(pvIn,{preview:true});preview.apply(Object.assign({},S,{rest:restState()}))}
   if(on){drawLib();drawCards()}
 }
@@ -742,8 +746,26 @@ function boot(){
     S.rest=restState();
     push();
     if(srv)document.body.classList.add('ts-served');
-    openGuide();
+    openHome();
   });
+}
+
+/* ---------- Menú de inicio: Anuncios · Redes · Conectar a pantallas ---------- */
+function openHome(){
+  var old=$('.th-home');if(old)old.remove();
+  function go(fn){back.remove();fn()}
+  function card(k,num,title,txt,fn){return h('button',{class:'th-card th-'+k,type:'button',onclick:function(){go(fn)}},
+    h('span',{class:'th-num'},num),h('b',{},title),h('span',{class:'th-txt'},txt),h('span',{class:'th-go','aria-hidden':'true'},'→'))}
+  var back=h('div',{class:'th-home',role:'dialog','aria-modal':'true','aria-label':'Inicio'},
+    h('div',{class:'th-in'},
+      h('div',{class:'th-head'},h('span',{class:'u-mark','aria-hidden':'true'}),h('div',{},h('b',{},'Taber Slides'),h('small',{},'¿Qué vas a hacer hoy?'))),
+      h('div',{class:'th-grid'},
+        card('anuncios','01','Anuncios','Arma las diapositivas del culto desde los mensajes de WhatsApp.',function(){setMode('anuncios')}),
+        card('redes','02','Redes','Historias, posts y portadas 16:9 con fotos del culto y el estilo Permanecemos.',function(){setMode('redes')}),
+        card('pantallas','03','Conectar a pantallas','Proyector, prédica y letras en vivo. Te guía paso a paso.',function(){setMode('pantallas');openGuide()})),
+      h('p',{class:'th-foot'},'Puedes cambiar en cualquier momento con los botones de arriba o con «Inicio».')));
+  document.body.appendChild(back);
+  var f=back.querySelector('.th-card');if(f)f.focus();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else setTimeout(boot,0);
 })();
