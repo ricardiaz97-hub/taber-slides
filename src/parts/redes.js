@@ -30,14 +30,14 @@ var RD=(function(){
   function shrink(file,max){
     return new Promise(function(res){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
       var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-      c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.9))};im.onerror=function(){res(null)};im.src=r.result};r.readAsDataURL(file)});
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({u:c.toDataURL('image/jpeg',.9),w:c.width,h:c.height})};im.onerror=function(){res(null)};im.src=r.result};r.readAsDataURL(file)});
   }
   function addFiles(files){
     var list=[].slice.call(files||[]).filter(function(f){return /^image\//.test(f.type)});if(!list.length)return;
     API.toast('Preparando '+list.length+(list.length===1?' foto…':' fotos…'));
     var base=item();
-    list.reduce(function(p,f){return p.then(function(){return shrink(f,2200).then(function(u){if(u)photos.push({src:u,fx:.5,fy:.42,name:f.name,preset:presetOf(base),o:Object.assign({},base.o||{})})})})},Promise.resolve())
-      .then(function(){if(cur<0)cur=0;drawPhotos();drawFocus();drawSide();later(0)});
+    list.reduce(function(p,f){return p.then(function(){return shrink(f,2200).then(function(r){if(r)photos.push({src:r.u,iw:r.w,ih:r.h,zoom:1,fx:.5,fy:.42,name:f.name,preset:presetOf(base),o:Object.assign({},base.o||{})})})})},Promise.resolve())
+      .then(function(){if(cur<0)cur=0;drawPhotos();drawFocus();drawSide();drawZoom();later(0)});
   }
 
   /* ---------- piezas de dibujo ---------- */
@@ -160,19 +160,21 @@ var RD=(function(){
   var ORDER=['clasico','titulo','versiculo','frase','testimonio','evento','centro','limpia','marco'];
 
   function areaFor(p,f){var P=PRESETS[presetOf(p)];return P.area?P.area(f):[0,0,FMT[f].u,FMT[f].H/FMT[f].W*FMT[f].u]}
-  function photoCanvas(p,area,f,scale){
+  function photoCanvas(p,area,f,scale,raw){
     var aw=Math.round(area[2]*f.W/f.u*scale),ah=Math.round(area[3]*f.W/f.u*scale),L=look(),dest=L.destello;
-    var k=[p.src.length,p.src.slice(-40),p.fx,p.fy,aw,ah,dest,JSON.stringify(L),PM.lutName()].join('|');
+    var o={look:L,fx:p.fx,fy:p.fy,zoom:p.zoom||1,aspect:aw/ah,destello:dest,maxSide:Math.max(aw,ah),raw:!!raw};
+    if(raw)return PM.bake(p.src,o);
+    var k=[p.src.length,p.src.slice(-40),p.fx,p.fy,p.zoom||1,aw,ah,dest,JSON.stringify(L),PM.lutName()].join('|');
     if(bakeCache[k])return Promise.resolve(bakeCache[k]);
-    return PM.bake(p.src,{look:L,fx:p.fx,fy:p.fy,aspect:aw/ah,destello:dest,maxSide:Math.max(aw,ah)}).then(function(cv){bakeCache={};bakeCache[k]=cv;return cv});
+    return PM.bake(p.src,o).then(function(cv){bakeCache={};bakeCache[k]=cv;return cv});
   }
   var FONTQ=['900 40px Unbounded','400 16px "Space Grotesk"','500 16px "Space Grotesk"','700 16px "Space Grotesk"','500 12px "JetBrains Mono"'];
-  function render(scale,p){
+  function render(scale,p,raw){
     p=p||item();
     var f=FMT[S.fmt],W=Math.round(f.W*scale),H=Math.round(f.H*scale),s=W/f.u,cv=document.createElement('canvas');cv.width=W;cv.height=H;var x=cv.getContext('2d');
     x.fillStyle='#030B07';x.fillRect(0,0,W,H);
     var area=areaFor(p,S.fmt);
-    return Promise.all([p.src?photoCanvas(p,area,f,scale):Promise.resolve(null),logoImg(),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null]).then(function(r){
+    return Promise.all([p.src?photoCanvas(p,area,f,scale,raw):Promise.resolve(null),logoImg(),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null]).then(function(r){
       if(r[0]){x.imageSmoothingQuality='high';x.drawImage(r[0],area[0]*s,area[1]*s,area[2]*s,area[3]*s)}
       var g=gfx(p),c={x:x,s:s,fmt:S.fmt,u:f.u,uh:f.H/f.W*f.u,Wpx:W,Hpx:H,sf:Object.assign({},SAFE[S.fmt]),z:SZ[S.fmt],g:g,sh:g.sombra==null?1:g.sombra,lg:r[1],p:p,area:area};
       if(g.bars==='arriba'&&S.fmt!=='historia')c.sf.t=Math.max(c.sf.t,c.z.bars*.5);
@@ -181,6 +183,12 @@ var RD=(function(){
     });
   }
   function later(ms){clearTimeout(renderT);renderT=setTimeout(preview,ms==null?160:ms)}
+  var fastBusy=false,fastAgain=false;
+  function fastPreview(){
+    if(fastBusy){fastAgain=true;return}fastBusy=true;
+    var f=FMT[S.fmt],scale=Math.min(1,(S.fmt==='slide'?960:540)/f.W);
+    render(scale,null,true).then(function(cv){el.cv.getContext('2d').drawImage(cv,0,0,el.cv.width,el.cv.height)}).catch(function(){}).then(function(){fastBusy=false;if(fastAgain){fastAgain=false;fastPreview()}});
+  }
   function preview(){
     if(busy){later(120);return}busy=true;el.state.textContent=photos.length?'Aplicando Cine Verde y Destello…':'';
     var f=FMT[S.fmt],scale=Math.min(1,(S.fmt==='slide'?960:540)/f.W);
@@ -256,7 +264,7 @@ var RD=(function(){
     if(!photos.length){el.thumbs.appendChild(h('p',{class:'ts-empty'},'Todavía no hay fotos. Elige una o varias.'));return}
     photos.forEach(function(p,i){
       el.thumbs.appendChild(h('div',{class:'rd-th'+(i===cur?' on':'')},
-        h('button',{type:'button',class:'rd-thb','aria-label':'Usar foto '+(i+1)+' ('+PRESETS[presetOf(p)].name+')','aria-pressed':i===cur?'true':'false',onclick:function(){cur=i;drawPhotos();drawFocus();drawSide();later(0)}},h('img',{src:p.src,alt:''}),h('span',{class:'rd-tag'},PRESETS[presetOf(p)].name)),
+        h('button',{type:'button',class:'rd-thb','aria-label':'Usar foto '+(i+1)+' ('+PRESETS[presetOf(p)].name+')','aria-pressed':i===cur?'true':'false',onclick:function(){cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}},h('img',{src:p.src,alt:''}),h('span',{class:'rd-tag'},PRESETS[presetOf(p)].name)),
         h('button',{type:'button',class:'rd-x','aria-label':'Quitar foto '+(i+1),onclick:function(){photos.splice(i,1);if(cur>=photos.length)cur=photos.length-1;drawPhotos();drawFocus();drawSide();later(0)}},'✕')));
     });
   }
@@ -265,7 +273,28 @@ var RD=(function(){
     var box=h('div',{class:'u-focus',role:'button',tabindex:0,'aria-label':'Toca la persona principal para encuadrar'},h('img',{src:p.src,alt:''}),h('i',{class:'u-dot'}));
     var dot=box.querySelector('.u-dot');function place(){dot.style.left=(p.fx*100)+'%';dot.style.top=(p.fy*100)+'%'}place();
     box.addEventListener('click',function(e){var r=box.getBoundingClientRect();p.fx=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));p.fy=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));place();later(0)});
-    el.focus.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Encuadre'),box,h('p',{class:'u-help'},'Toca la cara de la persona principal: la foto se recorta alrededor de ese punto.')));
+    el.focus.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Encuadre'),box,h('p',{class:'u-help'},'También puedes arrastrar la foto en la vista previa y usar + y − para el zoom.')));
+  }
+  /* Encuadre directo en la vista previa: arrastrar mueve la foto; rueda, pellizco o botones hacen zoom */
+  function cropFrac(p){var f=FMT[S.fmt],a=areaFor(p,S.fmt),asp=a[2]/a[3],ia=(p.iw||16)/(p.ih||9),z=p.zoom||1;
+    return ia>asp?[asp/ia/z,1/z]:[1/z,ia/asp/z]}
+  function setZoom(z,full){var p=photos[cur];if(!p)return;p.zoom=Math.max(.5,Math.min(3,Math.round(z*100)/100));drawZoom();fastPreview();if(full)later(350)}
+  function drawZoom(){var p=photos[cur];if(el.zv)el.zv.textContent=p?Math.round((p.zoom||1)*100)+'%':'—'}
+  function bindDrag(){
+    var pts={},start=null,pinch=null;
+    function ptsArr(){return Object.keys(pts).map(function(k){return pts[k]})}
+    el.cv.addEventListener('pointerdown',function(e){var p=photos[cur];if(!p)return;el.cv.setPointerCapture(e.pointerId);pts[e.pointerId]={x:e.clientX,y:e.clientY};
+      var a=ptsArr();if(a.length===1)start={x:e.clientX,y:e.clientY,fx:p.fx,fy:p.fy};else if(a.length===2){pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),z:p.zoom||1};start=null}
+      el.cv.classList.add('grab')});
+    el.cv.addEventListener('pointermove',function(e){var p=photos[cur];if(!p||!pts[e.pointerId])return;pts[e.pointerId]={x:e.clientX,y:e.clientY};
+      var a=ptsArr();
+      if(pinch&&a.length===2){setZoom(pinch.z*Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)/pinch.d);return}
+      if(!start)return;var r=el.cv.getBoundingClientRect(),ar=areaFor(p,S.fmt),u=FMT[S.fmt].u,cf=cropFrac(p);
+      var aw=r.width*ar[2]/u,ah=r.height*ar[3]/(FMT[S.fmt].H/FMT[S.fmt].W*u);
+      p.fx=Math.min(1,Math.max(0,start.fx-(e.clientX-start.x)/aw*cf[0]));p.fy=Math.min(1,Math.max(0,start.fy-(e.clientY-start.y)/ah*cf[1]));fastPreview()});
+    function up(e){delete pts[e.pointerId];if(!ptsArr().length){start=null;pinch=null;el.cv.classList.remove('grab');later(0);drawFocus()}}
+    el.cv.addEventListener('pointerup',up);el.cv.addEventListener('pointercancel',up);
+    el.cv.addEventListener('wheel',function(e){var p=photos[cur];if(!p)return;e.preventDefault();setZoom((p.zoom||1)*(e.deltaY<0?1.08:1/1.08),true)},{passive:false});
   }
   function drawFmt(){
     [].forEach.call(el.fmt.children,function(b){b.setAttribute('aria-selected',b.getAttribute('data-f')===S.fmt?'true':'false')});
@@ -298,16 +327,22 @@ var RD=(function(){
       h('h2',{class:'u-h'},'Formato'),el.fmt,el.size,
       h('h2',{class:'u-h'},'Fotos'),file,h('button',{class:'u-btn pri',type:'button',onclick:function(){file.click()}},'+ Elegir fotos'),
       h('p',{class:'u-help'},'Se reducen solas y solo viven mientras la app está abierta. Cada foto guarda su propio diseño.'),el.thumbs,el.focus);
-    el.cv=h('canvas',{class:'rd-cv','aria-label':'Vista previa'});el.state=h('div',{class:'u-status',role:'status','aria-live':'polite'});
-    var mid=h('main',{class:'rd-mid'},h('div',{class:'rd-frame'},el.cv),el.state,
+    el.cv=h('canvas',{class:'rd-cv','aria-label':'Vista previa: arrastra para mover la foto'});
+    el.zv=h('output',{class:'rd-zv'},'—');el.state=h('div',{class:'u-status',role:'status','aria-live':'polite'});
+    var mid=h('main',{class:'rd-mid'},h('div',{class:'rd-frame'},el.cv),
+      h('div',{class:'rd-tools'},h('span',{class:'rd-hint'},'Arrastra la foto para moverla'),
+        h('div',{class:'rd-zoom'},h('button',{class:'u-btn sm',type:'button','aria-label':'Alejar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)/1.15,true)}},'−'),el.zv,
+          h('button',{class:'u-btn sm',type:'button','aria-label':'Acercar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)*1.15,true)}},'+'),
+          h('button',{class:'u-btn sm',type:'button',onclick:function(){var p=photos[cur];if(!p)return;p.zoom=1;p.fx=.5;p.fy=.42;drawZoom();drawFocus();later(0)}},'Centrar'))),
+      el.state,
       h('div',{class:'rd-row'},
         h('button',{class:'u-btn pri',type:'button',onclick:function(){if(!photos.length){API.toast('Primero elige una foto.');return}API.toast('Preparando la imagen en alta…');download().then(function(){API.toast('Listo: imagen descargada')})}},'Descargar PNG'),
         h('button',{class:'u-btn',type:'button',onclick:function(){if(photos.length<2){API.toast('Esto es para cuando eliges varias fotos.');return}API.toast('Preparando '+photos.length+' imágenes…');photos.reduce(function(pr,_,i){return pr.then(function(){return download(i)})},Promise.resolve()).then(function(){API.toast('Listo: '+photos.length+' imágenes descargadas')})}},'Descargar todas')));
     el.side=h('aside',{class:'u-box rd-side'});
     wrap.appendChild(left);wrap.appendChild(mid);wrap.appendChild(el.side);
     document.querySelector('.u-app').appendChild(wrap);
-    drawFmt();drawPhotos();drawSide();
+    drawFmt();drawPhotos();drawSide();bindDrag();drawZoom();
   }
   function show(on){if(!el.cv)build();document.getElementById('rdStudio').hidden=!on;if(on)later(0)}
-  return {show:show,FMT:FMT,PRESETS:PRESETS,_test:{render:render,setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();later(0)}}};
+  return {show:show,FMT:FMT,PRESETS:PRESETS,_test:{render:render,setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}}};
 })();

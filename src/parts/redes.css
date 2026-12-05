@@ -72,3 +72,12 @@
 .rd-ico-marco{background-color:#030B07;background-image:linear-gradient(#2F6B4F,#2F6B4F),linear-gradient(#F4F8EE,#F4F8EE),linear-gradient(#8FA89A,#8FA89A);background-size:22px 20px,18px 3px,14px 2px;background-position:4px 6px,4px 30px,4px 35px}
 .rd-tag{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font:600 9px/1.2 var(--ui-display);letter-spacing:.06em;text-transform:uppercase;color:#030B07;background:rgba(255,214,10,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rd-thb{position:relative}
+/* Encuadre directo en la vista previa */
+.rd-cv{cursor:grab;touch-action:none;user-select:none}
+.rd-cv.grab{cursor:grabbing}
+.rd-tools{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rd-hint{font:13px/1.3 var(--ui-body);color:var(--ui-muted)}
+.rd-hint::before{content:"✥ ";color:#FFD60A}
+.rd-zoom{display:flex;align-items:center;gap:6px}
+.rd-zoom .u-btn{min-width:40px;justify-content:center}
+.rd-zv{min-width:52px;text-align:center;font:600 13px/1 var(--ui-display);letter-spacing:.06em;color:var(--ui-fg)}
