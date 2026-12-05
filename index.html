@@ -322,6 +322,8 @@
 .deck[data-theme="permanecemos"] .bg.full::after{background:linear-gradient(0deg,rgba(3,11,7,.92),transparent 40%),linear-gradient(180deg,rgba(3,11,7,.65),transparent 18%)}
 .deck[data-theme="permanecemos"].lite .glass,.deck[data-theme="permanecemos"].lite .pane{-webkit-backdrop-filter:none;backdrop-filter:none}
 .deck[data-theme="permanecemos"].lite .glass{background:#08160E}
+.deck[data-theme="permanecemos"] .menu li{font-size:calc(40px*var(--evs,1));overflow-wrap:normal;word-break:normal;hyphens:manual}
+.deck[data-theme="permanecemos"] .ev h3{font-size:calc(44px*var(--evs,1));overflow-wrap:normal}
 </style>
 <style id="ui-css">
 /* Diseño del editor. Una sola apariencia oscura a propósito (Vidrio estelar). Todas las clases empiezan con u- para no chocar con las de las diapositivas. */
@@ -3718,7 +3720,7 @@ var RD=(function(){
     drawFmt();drawPhotos();drawSide();
   }
   function show(on){if(!el.cv)build();document.getElementById('rdStudio').hidden=!on;if(on)later(0)}
-  return {show:show,FMT:FMT,PRESETS:PRESETS,_test:{render:render,setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)}}};
+  return {show:show,FMT:FMT,PRESETS:PRESETS,_test:{render:render,setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();later(0)}}};
 })();
 
 </script>

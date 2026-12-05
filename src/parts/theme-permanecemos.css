@@ -68,3 +68,7 @@
 
 .deck[data-theme="permanecemos"].lite .glass,.deck[data-theme="permanecemos"].lite .pane{-webkit-backdrop-filter:none;backdrop-filter:none}
 .deck[data-theme="permanecemos"].lite .glass{background:#08160E}
+
+/* Unbounded es muy ancha: en listas y tarjetas baja el tamaño y no parte palabras */
+.deck[data-theme="permanecemos"] .menu li{font-size:calc(40px*var(--evs,1));overflow-wrap:normal;word-break:normal;hyphens:manual}
+.deck[data-theme="permanecemos"] .ev h3{font-size:calc(44px*var(--evs,1));overflow-wrap:normal}
