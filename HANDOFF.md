@@ -1,0 +1,81 @@
+# Handoff · Taber Slides + Taber Screens
+
+Estado al 6 de diciembre de 2026. Para seguir trabajando (por ejemplo en Claude Code) sin perder el contexto.
+
+## Qué es
+
+Una sola app, `index.html`, con tres modos en la barra de arriba:
+
+- **Anuncios**: el editor de diapositivas de siempre, que se arman desde WhatsApp.
+- **Redes**: historias, posts y portadas en canvas (`src/parts/redes.js`).
+- **Pantallas** (Taber Screens): la parte de Multimedia y Prédica de Arpa, para usar las pantallas sin la computadora de alabanza. Tiene letras por secciones con intensidad del 1 al 6, Biblia, prédica, anuncios, fondos animados, descanso, negro y salida para OBS.
+
+Al abrir sale un menú de inicio (Anuncios · Redes · Conectar a pantallas). «Conectar a pantallas» abre la guía directo en «¿por IP o por cable?».
+
+**Selector «Diseño» en la barra**: Vidrio estelar, Resplandor o Permanecemos. Es una sola elección para todo: `P.theme` en Anuncios, `RD.setStyle` en Redes y `S.theme` en la salida a pantallas. La sincroniza `window.TS_syncTheme(t, from)` en `screens.js`.
+
+## Cómo se usa en la iglesia
+
+- La computadora de la iglesia tiene **Windows viejo** (7 u 8). El proyector está lejos, así que **siempre se conecta por IP** (Wi‑Fi). La opción por cable existe pero allá no se usa.
+- Abren `ABRIR TABER SCREENS.bat`. El .bat escoge `TaberScreens.exe` (64 bits) o `para-windows-32-bits/node.exe` (32 bits). Se abre Taber en `http://localhost:7777`.
+- Las pantallas abren `http://IP:7777`: desde otro aparato, `/` redirige a `/pantalla`. OBS usa `http://localhost:7777/obs`.
+- Todo se hace desde el programa, también los anuncios. La página de Vercel queda como plan B y para probar cambios.
+- **Se actualiza solo**: al abrir y cada hora, el servidor descarga `https://taber-slides.vercel.app/` y la guarda como `index.html` junto al .exe (la anterior queda en `index-anterior.html`). **Publicar en `main` basta para que llegue a la iglesia.** `TaberScreens.exe` en sí no se actualiza solo: solo hay que reemplazarlo si cambia `servidor/taber-screens.js`.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `src/parts/app.js` | Editor de anuncios. Expone `window.TS_API`: `deck()` (con miniaturas), `theme()`, `setTheme()`, `onChange` y otras funciones. |
+| `src/parts/screens.js` | Consola de Pantallas, conexión (`Link`), Biblia, canciones, prédica, guía, menú de inicio y selector de diseño. |
+| `src/parts/screens-out.js` | Motor de salida (proyector, OBS y vista previa) y fondos animados en canvas con paleta por diseño (`PAL`). |
+| `src/parts/screens.css` | Estilos de la consola y de la salida, incluidos los de cada lenguaje (`.ts-out[data-theme=…]`). |
+| `src/parts/redes.js` | Redes. Tamaños editables en `S.k` (`sized()`). |
+| `src/build.py` | Arma `index.html`. La función `tz()` hace editable cada `font-size` de los temas: `--tz` para texto, `--tzs` para texto de 30px o menos. |
+| `servidor/taber-screens.js` | Servidor Node **sin dependencias, compatible con Node 12**. Sirve la app, usa SSE para las pantallas, guarda `biblioteca.json`, sirve las Biblias y `canciones-arpa.json`, y hace la actualización automática. |
+| `paquete/` | `ABRIR TABER SCREENS.bat` e `INSTRUCCIONES.txt` del ZIP. |
+
+Construir: `npm install` y luego `FONTS_DIR=node_modules/@fontsource python3 src/build.py && cp src/dist/index.html index.html`.
+
+## Datos y dónde viven
+
+- **Canciones y prédica**: con el programa se guardan en `biblioteca.json` junto al .exe, con `biblioteca-respaldo.json` como copia. También quedan en localStorage. **No subirlos al repo** (están en `.gitignore`).
+- **Canciones de Arpa**: `canciones-arpa.json`, sacado del `setlist.json` de Arpa (85 con letra, secciones e intensidades). Se importan solas por `arpa` id. Dentro de la app también se pueden traer con el botón «Traer de Arpa».
+- **Biblias**: `biblia/nvi.json` y `biblia/rv60.json`, copiadas de `Stageline/utilities/biblia` (formato `{name, short, books:[{n, c:[[versos]]}]}`). Se cargan en IndexedDB.
+- **Las Biblias y las letras tienen derechos de autor y el repo es público**: van solo en el ZIP, nunca en git. Ojo: en el historial del repo quedó un `biblioteca.json` viejo (commit 9cfcf03 y anteriores). Si importa, hay que limpiar el historial.
+- **Anuncios**: en localStorage del origen donde se abren. `localhost:7777` y `vercel.app` no comparten datos.
+
+## Armar el ZIP para la iglesia
+
+Está en el README, en «Armar el paquete para la iglesia». Lo clave:
+
+- `npx pkg@5.8.1 . -t node12-win-x64 --no-bytecode --public-packages "*" --public -o TaberScreens.exe`. **Sin `--no-bytecode` el programa se cierra al abrir.**
+- Para 32 bits: `npm pack node-win-x86@12.22.12` y sacar `bin/node.exe`.
+- El ZIP pesa unos 25 MB. El conector de Google Drive desde el chat solo sube hasta 10 MB, así que se entrega por el chat. En Drive ya existe la carpeta «Taber Screens» con el documento de instrucciones.
+- No hace falta rehacer el ZIP por cambios de la app (llegan solos). Solo si cambia el servidor.
+
+## Hecho hasta hoy
+
+- Consola de Pantallas, guía, conexión por IP (SSE) y por cable (`postMessage`/`BroadcastChannel`), OBS.
+- Biblias y canciones de Arpa; añadir canciones guardadas en el programa.
+- Versión para Windows 7/8, 64 y 32 bits.
+- Tamaño de texto editable en Anuncios (general y por diapositiva), Redes y Pantallas.
+- Descanso, Negro y Solo fondo funcionan como interruptores («← Volver a la letra / anuncios»).
+- Lenguaje de diseño único y siempre visible, aplicado también a Biblia, letras, prédica, descanso y fondos.
+- Anuncios automáticos en Pantallas, con miniaturas y actualización sola. Se quitaron «Descargar HTML» y «Presentar».
+- Actualización automática.
+
+## Pendiente (pedido por Ricardo)
+
+1. **Logo del Taber más grande en la pantalla de descanso**, según el lenguaje de diseño activo.
+2. **Pestaña clara para pasar imágenes y video**, con el video pre-renderizado o precargado para que no se trabe. El audio de esos videos debe salir **de la compu de Ricardo (Arpa)**, que está conectada a la consola, sincronizado con lo que se ve. Depende del punto 3.
+3. **Puente Arpa ↔ Taber Screens**, que Ricardo hará en su casa con Claude Code y su carpeta Stageline. Que su compu, en la misma red, pueda **enviar comandos y archivos** a Taber Screens y **recibir archivos** (por ejemplo los videos, para reproducir el audio en su compu). El servidor ya acepta `POST /api/state` (con `"partial":true`), `GET /api/events` (SSE) y `POST /api/media`; falta el lado de Arpa y la sincronía del video.
+4. **Más legibilidad y facilidad de uso** en general.
+5. Opcional: aviso más claro de anuncios vencidos (ya se muestra cuántos no salen y por qué).
+
+## Cosas que hay que cuidar
+
+- Ricardo quiere que la guía **lleve de la mano paso a paso**. No quitar pasos por «simplificar», salvo el que él pidió quitar: la pregunta de anuncios o pantallas al entrar a «Conectar a pantallas».
+- El equipo de multimedia tiene poco tiempo antes del culto. Todo tiene que ser obvio y no fallar.
+- La computadora de la iglesia es lenta: hay «Modo ligero» y los fondos se dibujan en un canvas chico.
+- Probar con Playwright: el servidor en local, la consola en `/` y la pantalla en `/pantalla`. Las pruebas que se usaron cubrían letras, Biblia, prédica, anuncios, OBS, temas, interruptores, guardar canciones y la actualización.

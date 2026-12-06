@@ -1,0 +1,8 @@
+# Instrucciones para Claude
+
+Antes de trabajar en este repositorio, lee `HANDOFF.md`: estado de Taber Slides y Taber Screens, cómo se usa en la iglesia, cómo construir, qué datos no se suben y qué está pendiente.
+
+- Construir: `npm install` y luego `FONTS_DIR=node_modules/@fontsource python3 src/build.py && cp src/dist/index.html index.html`.
+- El servidor (`servidor/taber-screens.js`) tiene que seguir funcionando en Node 12 (Windows 7 de la iglesia): nada de `?.`, `??` ni dependencias.
+- Nunca subir Biblias, `canciones-arpa.json` ni `biblioteca.json`: el repo es público.
+- Publicar en `main` actualiza la página y, solo, el programa de la iglesia.
