@@ -33,6 +33,15 @@ function bibles(){
 if(!INDEX){console.error('No encontré index.html. Pon este programa en la misma carpeta que index.html de Taber.');process.exit(1)}
 
 let state=null,deck='',deckType='text/html; charset=utf-8';
+/* Canciones, prédica y ajustes: se guardan en biblioteca.json, en la misma carpeta del programa.
+   Así no se pierden aunque se borre el navegador, y cualquiera puede añadir canciones. */
+const DATA_DIR=process.pkg?path.dirname(process.execPath):path.join(__dirname,'..');
+const LIB=path.join(DATA_DIR,'biblioteca.json');
+function saveLib(buf){
+  JSON.parse(buf.toString('utf8'));
+  try{if(fs.existsSync(LIB))fs.copyFileSync(LIB,path.join(DATA_DIR,'biblioteca-respaldo.json'))}catch(e){}
+  const tmp=LIB+'.tmp';fs.writeFileSync(tmp,buf);fs.renameSync(tmp,LIB);
+}
 const media=new Map();let mediaN=0;
 const clients=new Set();
 
@@ -79,6 +88,15 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/canciones-arpa.json'){
       for(const d of [path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..'),__dirname]){const f=path.join(d,'canciones-arpa.json');if(fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8')}
       return send(res,404,'No existe');
+    }
+    if(p==='/api/biblioteca'&&req.method==='GET'){
+      if(!fs.existsSync(LIB))return send(res,404,'{}','application/json');
+      return send(res,200,fs.readFileSync(LIB),'application/json; charset=utf-8');
+    }
+    if(p==='/api/biblioteca'&&req.method==='POST'){
+      const b=await readBody(req,60e6);
+      try{saveLib(b)}catch(e){return send(res,500,JSON.stringify({ok:false,error:'No se pudo guardar en '+DATA_DIR}),'application/json')}
+      return send(res,200,'{"ok":true}','application/json');
     }
     if(p==='/api/biblias')return send(res,200,JSON.stringify(bibles()),'application/json');
     const bm=/^\/biblia\/([A-Za-z0-9_-]{1,40})\.json$/.exec(p);
@@ -130,6 +148,7 @@ server.listen(PORT,'0.0.0.0',()=>{
   console.log('\n   OBS (Fuente de navegador):   http://localhost:'+PORT+'/obs');
   if(list.length)console.log('   Controlar desde otro aparato: http://'+list[0]+':'+PORT+'/consola');
   console.log('\n   Las pantallas tienen que estar en la misma red Wi-Fi.');
+  console.log('   Las canciones se guardan en: '+LIB);
   console.log('   No cierres esta ventana mientras dure el culto.\n');
   if(!process.env.NO_BROWSER)openBrowser();
 });

@@ -148,7 +148,20 @@ var D=(function(){try{var j=JSON.parse(localStorage.getItem(LSK)||'null');if(j&&
   set:{lines:2,auto:true,bg:'resplandor',level:3,lite:false,restTitle:'*Bienvenidos*',restSub:'Taber Olocuilta',bible:''}
 };
 D.set=Object.assign({lines:2,auto:true,bg:'resplandor',level:3,lite:false,restTitle:'*Bienvenidos*',restSub:'Taber Olocuilta',bible:''},D.set||{});
-var saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(function(){try{localStorage.setItem(LSK,JSON.stringify(D))}catch(e){API.toast('No cabe todo en el guardado de este navegador (quizá por las imágenes de la prédica).')}},300)}
+var saveT=0,libFromServer=false,libWarned=false;
+function save(){clearTimeout(saveT);saveT=setTimeout(function(){
+  var txt=JSON.stringify(D);
+  try{localStorage.setItem(LSK,txt)}catch(e){if(!Link.srv)API.toast('No cabe todo en el guardado de este navegador (quizá por las imágenes de la prédica).')}
+  /* Con el programa Taber Screens, todo se guarda también en biblioteca.json junto al programa */
+  if(Link.srv&&libFromServer)fetch('/api/biblioteca',{method:'POST',headers:{'Content-Type':'application/json'},body:txt}).then(function(r){if(!r.ok)throw 0}).catch(function(){if(!libWarned){libWarned=true;API.toast('No pude guardar en la carpeta del programa. Revisa que no esté dentro del ZIP.')}});
+},300)}
+function loadServerLib(){
+  return fetch('/api/biblioteca',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+    libFromServer=true;
+    if(j&&j.songs){D=j;D.set=Object.assign({lines:2,auto:true,bg:'resplandor',level:3,lite:false,restTitle:'*Bienvenidos*',restSub:'Taber Olocuilta',bible:''},D.set||{});D.sermon=D.sermon||{title:'',items:[]}}
+    else save();
+  }).catch(function(){libFromServer=true});
+}
 
 var IDB=(function(){
   var dbp=null;
@@ -484,7 +497,7 @@ function libSongs(b){
     var fs=[].slice.call(e.target.files);Promise.all(fs.map(function(f){return f.text().then(function(t){return {id:uid(),title:f.name.replace(/\.[^.]+$/,''),lyrics:t,levels:{}}})})).then(function(arr){arr.forEach(function(s){D.songs.push(s)});save();drawLib();API.toast(arr.length+(arr.length===1?' canción agregada':' canciones agregadas'))});e.target.value=''}});
   b.appendChild(q);b.appendChild(ul);
   var arpaIn=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=mergeArpa(arpaSongs(JSON.parse(t)));drawLib();API.toast('De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas')}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
-  b.appendChild(h('div',{class:'ts-row wrap'},h('button',{class:'u-btn pri sm',type:'button',onclick:function(){editSong(null)}},'+ Canción'),h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Importar .txt'),h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){arpaIn.click()}},'Traer de Arpa'),file,arpaIn));
+  b.appendChild(h('div',{class:'ts-row wrap'},h('button',{class:'u-btn pri sm',type:'button',onclick:function(){editSong(null)}},'+ Añadir canción'),h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Importar .txt'),h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){arpaIn.click()}},'Traer de Arpa'),file,arpaIn));
   b.appendChild(h('p',{class:'ts-hint'},'Líneas por pantalla: ',h('select',{class:'u-sel ts-mini',onchange:function(e){D.set.lines=+e.target.value;save();if(C.songId)selectSong(C.songId);drawLib()}},[1,2,3,4].map(function(n){return h('option',{value:n,selected:D.set.lines===n?'':null},String(n))}))));
 }
 function selectSong(id){
@@ -742,7 +755,7 @@ function boot(){
   API.onChange=function(){if(S.deck)deckDirty=true};
   build();
   Link.init().then(function(srv){
-    if(srv){syncServerBibles();syncServerSongs()}
+    if(srv)loadServerLib().then(function(){S.level=D.set.level;S.bg=S.bg&&S.bg.id==='media'?S.bg:{id:D.set.bg};syncServerBibles();syncServerSongs();drawLib();drawBgs();drawCards();push()});
     S.rest=restState();
     push();
     if(srv)document.body.classList.add('ts-served');
