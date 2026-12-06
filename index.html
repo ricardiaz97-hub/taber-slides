@@ -3029,15 +3029,27 @@ function push(){
 function goCard(i){
   var c=C.cards[i];if(!c)return;C.live=i;
   if(c.kind==='anuncio'){
-    ensureDeck().then(function(){S.show='anuncios';S.deck.i=c.i;push()});return;
+    ensureDeck().then(function(){S.show='anuncios';prevContent='anuncios';S.deck.i=c.i;push()});return;
   }
-  S.show='texto';S.textRev++;
+  S.show='texto';S.textRev++;prevContent='texto';
   if(c.kind==='letra'){S.text={kind:'letra',lines:c.lines};if(D.set.auto&&c.level)S.level=c.level}
   else S.text=c.text;
   push();
 }
 function step(d){var n=C.live+d;if(C.live<0)n=d>0?0:-1;if(n>=0&&n<C.cards.length)goCard(n)}
-function setShow(v){if(S.show===v&&v!=='fondo')v='fondo';S.show=v;if(v==='fondo'){C.live=-1}push()}
+/* Descanso, Negro y Solo fondo: al tocarlos otra vez se vuelve a lo que estaba (la letra o los anuncios) */
+var prevContent=null;
+function isContent(v){return v==='texto'||v==='anuncios'}
+function setShow(v){
+  if(S.show===v){
+    if(prevContent&&(prevContent==='anuncios'?S.deck:S.text)){S.show=prevContent;if(prevContent==='texto')S.textRev++}
+    else S.show='fondo';
+  }else{
+    if(isContent(S.show))prevContent=S.show;
+    S.show=v;
+  }
+  push();
+}
 function setLevel(l){S.level=l;D.set.level=l;save();push()}
 
 function ensureDeck(){
@@ -3102,9 +3114,9 @@ function buildSide(){
   el.pv=h('div',{class:'ts-pv'});
   el.liveBar=h('div',{class:'ts-livebar'});
   el.conn=h('div',{class:'ts-connbox'});
-  var big=function(v,lab,key){return h('button',{class:'ts-big','data-v':v,type:'button',onclick:function(){setShow(v)}},h('b',{},lab),h('small',{},key))};
+  var big=function(v,lab,key){return h('button',{class:'ts-big','data-v':v,'data-lab':lab,type:'button',onclick:function(e){setShow(v);if(e.currentTarget.blur)e.currentTarget.blur()}},h('b',{},lab),h('small',{},key))};
   el.bigs=h('div',{class:'ts-bigs'},big('descanso','Descanso','D'),big('negro','Negro','B'),big('fondo','Solo fondo','C'));
-  el.levels=h('div',{class:'ts-levels',role:'group','aria-label':'Intensidad'},LEVELS.map(function(n,i){return h('button',{type:'button','data-l':i+1,title:n+' (tecla '+(i+1)+')',onclick:function(){setLevel(i+1)}},h('b',{},String(i+1)),h('small',{},n))}));
+  el.levels=h('div',{class:'ts-levels',role:'group','aria-label':'Intensidad'},LEVELS.map(function(n,i){return h('button',{type:'button','data-l':i+1,title:n+' (tecla '+(i+1)+')',onclick:function(e){setLevel(i+1);if(e.currentTarget.blur)e.currentTarget.blur()}},h('b',{},String(i+1)),h('small',{},n))}));
   var auto=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.auto,onchange:function(e){D.set.auto=e.target.checked;save()}}),'La intensidad sigue a cada sección de la canción');
   el.bgs=h('div',{class:'ts-bgs'});
   var mediaIn=h('input',{type:'file',accept:'image/*,video/*',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;API.toast('Cargando '+f.name+'…');Link.upload(f).then(function(url){S.bg={id:'media',src:url,kind:/^video/.test(f.type)?'video':'image',name:f.name};D.set.bg='resplandor';drawBgs();push()}).catch(function(){API.toast('No se pudo cargar el archivo.')});e.target.value=''}});
@@ -3138,8 +3150,12 @@ function drawBgs(){
 function drawLiveBar(){
   if(!el.liveBar)return;
   var txt={texto:'Texto en pantalla',anuncios:'Anuncios',descanso:'Descanso',negro:'Negro',fondo:'Solo el fondo'}[S.show]||'';
-  el.liveBar.textContent=txt+' · '+LEVELS[(S.level||3)-1];
-  [].forEach.call(el.bigs.children,function(b){b.setAttribute('aria-pressed',b.getAttribute('data-v')===S.show?'true':'false')});
+  el.liveBar.textContent=txt+' · '+LEVELS[(S.level||3)-1]+(isContent(S.show)?'':' · Toca una pantalla del centro o el botón otra vez para volver');
+  [].forEach.call(el.bigs.children,function(b){
+    var on=b.getAttribute('data-v')===S.show,back=on&&prevContent&&(prevContent==='anuncios'?S.deck:S.text);
+    b.setAttribute('aria-pressed',on?'true':'false');
+    b.querySelector('b').textContent=back?(prevContent==='anuncios'?'← Volver a anuncios':'← Volver a la letra'):b.getAttribute('data-lab');
+  });
   [].forEach.call(el.levels.children,function(b){b.setAttribute('aria-pressed',+b.getAttribute('data-l')===S.level?'true':'false')});
 }
 function drawConn(){
