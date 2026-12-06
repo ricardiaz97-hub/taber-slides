@@ -665,7 +665,7 @@ html:has(.ts-outbody.obs){background:transparent!important}
   text-shadow:0 4px 30px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.5)}
 .ts-lines .ln{display:block;opacity:0;transform:translateY(var(--dist));filter:blur(6px)}
 .ts-card.in .ln{animation:tsRise var(--dur) cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * var(--stg))}
-.ts-card.lv6.in .ts-lines{animation:tsBreathe 2.6s ease-in-out .6s infinite}
+/* (sin respiración continua: los televisores parpadeaban) */
 .ts-card.lv5 .ts-lines,.ts-card.lv6 .ts-lines{text-shadow:0 0 40px rgba(255,140,50,.35),0 4px 30px rgba(0,0,0,.55)}
 @keyframes tsRise{from{opacity:0;transform:translateY(var(--dist));filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes tsBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
@@ -675,8 +675,8 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-card.fitting .ln,.ts-card.fitting>div{transform:none!important;animation:none!important}
 
 .ts-vbox,.ts-tbox,.ts-pbox,.ts-xbox{max-width:100%;max-height:100%}
-.ts-vbox{display:flex;flex-direction:column;gap:28px;text-align:left;padding:50px 64px;background:linear-gradient(150deg,rgba(18,12,10,.7),rgba(10,8,8,.55));box-shadow:inset 0 0 0 1px rgba(255,180,120,.28);
-  clip-path:polygon(0 0,calc(100% - 34px) 0,100% 34px,100% 100%,34px 100%,0 calc(100% - 34px));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.ts-vbox{display:flex;flex-direction:column;gap:28px;text-align:left;padding:50px 64px;background:linear-gradient(150deg,rgba(18,12,10,.86),rgba(10,8,8,.74));box-shadow:inset 0 0 0 1px rgba(255,180,120,.28);
+  clip-path:polygon(0 0,calc(100% - 34px) 0,100% 34px,100% 100%,34px 100%,0 calc(100% - 34px))}
 .ts-out.lite .ts-vbox{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(14,10,9,.86)}
 .ts-ref{font:700 40px/1 "Chakra Petch",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--acc2);display:flex;gap:18px;align-items:baseline}
 .ts-ref i{font:500 24px/1 "Chakra Petch",sans-serif;font-style:normal;color:rgba(255,255,255,.55);letter-spacing:.2em}
@@ -694,7 +694,7 @@ html:has(.ts-outbody.obs){background:transparent!important}
 
 /* Descanso */
 .ts-restc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center}
-.ts-rlogo{max-width:360px;max-height:260px;object-fit:contain;filter:drop-shadow(0 0 40px rgba(255,140,60,.35));animation:tsBreathe 6s ease-in-out infinite}
+.ts-rlogo{object-fit:contain}
 .ts-rt{font:800 110px/1 "Archivo",sans-serif;letter-spacing:-.01em;text-shadow:0 6px 40px rgba(0,0,0,.6)}
 .ts-rt .glow{color:var(--acc2);text-shadow:0 0 40px rgba(255,150,60,.7)}
 .ts-rs{font:600 34px/1 "Chakra Petch",sans-serif;letter-spacing:.32em;text-transform:uppercase;color:rgba(255,255,255,.75)}
@@ -747,13 +747,17 @@ html:has(.ts-outbody.obs){background:transparent!important}
 
 /* Descanso: el logo es lo más grande y vistoso de la pantalla */
 .ts-restc{gap:22px}
-.ts-rlogo{width:auto;height:calc(470px * var(--lk,1));max-width:1500px;max-height:760px;object-fit:contain;filter:drop-shadow(0 0 60px rgba(255,140,60,.45)) drop-shadow(0 8px 30px rgba(0,0,0,.5))}
+/* Logo quieto y sin filtros: los televisores se trababan con la animación y el brillo en un logo tan grande */
+.ts-rlogo{width:auto;height:calc(470px * var(--lk,1));max-width:1500px;max-height:760px;object-fit:contain;animation:none!important;filter:none!important;position:relative;z-index:1}
+.ts-restc::before{content:"";position:absolute;left:50%;top:44%;width:1400px;height:760px;transform:translate(-50%,-50%);z-index:0;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(var(--halo,255,140,60),.30),rgba(var(--halo,255,140,60),.10) 55%,transparent)}
+.ts-restc>*{position:relative;z-index:1}
 .ts-rt{font-size:76px}
 .ts-rt:empty{display:none}
 .ts-rs{font-size:30px}
 .ts-clock{font-size:26px;margin-top:4px}
-.ts-out[data-theme="resplandor"] .ts-rlogo{filter:drop-shadow(0 0 70px rgba(255,200,140,.55)) drop-shadow(0 8px 30px rgba(0,0,10,.6))}
-.ts-out[data-theme="permanecemos"] .ts-rlogo{filter:drop-shadow(0 0 50px rgba(255,214,10,.35)) drop-shadow(0 8px 30px rgba(0,0,0,.6))}
+.ts-out[data-theme="resplandor"] .ts-restc{--halo:255,200,140}
+.ts-out[data-theme="permanecemos"] .ts-restc{--halo:255,214,10}
 .ts-out.obs .ts-rlogo{display:none}
 
 /* ===== Menú de inicio ===== */
