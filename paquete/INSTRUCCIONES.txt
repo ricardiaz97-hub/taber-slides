@@ -1,0 +1,69 @@
+TABER SCREENS - INSTRUCCIONES
+=============================
+
+Sirve para poner en las pantallas las letras, la Biblia, la predica y los anuncios
+SIN la computadora de alabanza. Funciona en Windows 7, 8, 10 y 11.
+
+
+LA PRIMERA VEZ (solo una vez en cada computadora)
+--------------------------------------------------
+1. En la computadora de la iglesia entra a Google Drive, carpeta "Taber Screens".
+   Clic derecho sobre "Taber Screens.zip" > "Descargar".
+2. Busca el ZIP en la carpeta Descargas.
+3. Clic derecho sobre el ZIP > "Extraer todo..." > "Extraer".
+   (No lo abras con doble clic adentro del ZIP: tiene que estar extraido.)
+4. Mueve la carpeta "Taber Screens" al Escritorio, para encontrarla facil.
+5. Abre la carpeta y da doble clic en  ABRIR TABER SCREENS
+6. Si Windows muestra "Windows protegio su PC":
+      pulsa "Mas informacion" y luego "Ejecutar de todas formas".
+7. Si Windows pregunta por el Firewall:
+      marca "Redes privadas" y pulsa "Permitir acceso".
+
+
+CADA CULTO
+----------
+1. Doble clic en  ABRIR TABER SCREENS  (dentro de la carpeta del Escritorio).
+2. Se abre una ventana negra: NO LA CIERRES mientras dure el culto.
+3. Se abre Taber solo en el navegador. Elige "Conectar a pantallas" y sigue la guia:
+      "Usar las pantallas" > "Por IP"  (o "Por cable" si el proyector va por HDMI).
+4. La guia te muestra una direccion, por ejemplo:  http://192.168.1.20:7777
+   Escribe esa direccion en el navegador de cada pantalla o televisor.
+   Todas tienen que estar en la MISMA red Wi-Fi.
+5. OBS (si se usa): agrega una "Fuente de navegador" con  http://localhost:7777/obs
+
+
+ANADIR UNA CANCION
+------------------
+1. En Taber, arriba, pulsa PANTALLAS.
+2. A la izquierda, pestana CANCIONES > boton "+ Anadir cancion".
+3. Escribe el nombre y pega la letra. Pon cada seccion entre corchetes:
+      [Verso 1]
+      Primera linea
+      Segunda linea
+
+      [Coro]
+      ...
+   Una linea vacia = cambio de pantalla.
+4. Pulsa "Guardar". Listo: queda guardada en la carpeta del programa
+   (archivo biblioteca.json) y no se pierde aunque se cierre todo.
+   Para cambiar la intensidad de una seccion, clic en la etiqueta de color.
+
+
+SI ALGO FALLA
+-------------
+- La ventana negra se cierra sola: toma una foto y mandasela a Ricardo.
+- Una pantalla no conecta: revisa que este en la misma red Wi-Fi y que la
+  direccion este bien escrita (con los dos puntos y el 7777).
+- Plan B sin programa: conecta el proyector por cable HDMI, entra a
+  taber-slides.vercel.app y elige "Usar las pantallas" > "Por cable".
+
+
+QUE HAY EN ESTA CARPETA (no borres nada)
+----------------------------------------
+ABRIR TABER SCREENS ...... lo unico que tienes que abrir
+TaberScreens.exe ......... el programa (64 bits)
+para-windows-32-bits ..... el programa para computadoras de 32 bits
+index.html ............... la app Taber
+biblia ................... Biblias NVI y Reina-Valera 1960
+canciones-arpa.json ...... las canciones que vienen de Arpa
+biblioteca.json .......... aparece solo: sus canciones y la predica guardadas

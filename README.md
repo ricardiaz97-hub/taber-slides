@@ -32,12 +32,25 @@ En la barra de arriba, **Anuncios / Pantallas** cambia entre el editor y la cons
 Proyector por HDMI → Windows + P → Extender → botón **Abrir pantalla** → doble clic en esa ventana para pantalla completa. Funciona desde la página publicada en Vercel.
 
 ### Conectar por IP (Wi-Fi) u OBS
-1. En la computadora de la iglesia abre **TaberScreens.exe** (o `Iniciar Taber Screens.bat`, que usa Node.js si no está el .exe). Se abre Taber en `http://localhost:7777`.
+1. En la computadora de la iglesia abre **ABRIR TABER SCREENS** (escoge solo el programa de 64 o de 32 bits). Se abre Taber en `http://localhost:7777`.
 2. La guía muestra la dirección para las pantallas, por ejemplo `http://192.168.1.20:7777` (desde otro aparato abre la pantalla sola; `/pantalla` también sirve, y `/consola` para controlar desde otro aparato). Ponla en el navegador de cada pantalla. Tienen que estar en la misma red Wi-Fi.
 3. OBS: Fuente de navegador con `http://localhost:7777/obs` (letras abajo con fondo transparente).
 4. La primera vez Windows pregunta por el Firewall: Permitir en redes privadas.
 
 Si `index.html` está en la misma carpeta que el .exe, el programa usa ese (así se actualiza sin rehacer el .exe).
+
+### Armar el paquete para la iglesia (Windows 7, 8, 10 y 11)
+
+La computadora de la iglesia tiene Windows viejo: el programa usa Node 12, que sí corre en Windows 7.
+
+1. `FONTS_DIR=node_modules/@fontsource python3 src/build.py && cp src/dist/index.html index.html`
+2. Programa de 64 bits: en una carpeta con `servidor/taber-screens.js`, `index.html` y un `package.json` con `"pkg":{"assets":["index.html"]}`, correr
+   `npx pkg@5.8.1 . -t node12-win-x64 --no-bytecode --public-packages "*" --public -o TaberScreens.exe`
+   (sin `--no-bytecode` el programa se cierra al abrir).
+3. 32 bits: `npm pack node-win-x86@12.22.12` y sacar `package/bin/node.exe` a `para-windows-32-bits/`, junto con una copia de `servidor/taber-screens.js`.
+4. La carpeta `Taber Screens` lleva: `ABRIR TABER SCREENS.bat` e `INSTRUCCIONES.txt` (están en `paquete/`), `TaberScreens.exe`, `para-windows-32-bits/`, `index.html`, `biblia/` (nvi.json y rv60.json de Arpa: `Stageline/utilities/biblia`) y `canciones-arpa.json` (se saca del `setlist.json` de Arpa).
+5. Las Biblias y las canciones **no se suben al repositorio** (es público y tienen derechos de autor); van solo en el ZIP, que se guarda en la carpeta «Taber Screens» de Google Drive.
+6. Las canciones que añada el equipo se guardan en `biblioteca.json` junto al programa (con `biblioteca-respaldo.json`). Al actualizar el programa en la iglesia, no borrar esos dos archivos.
 
 ### Para que otra computadora mande órdenes (por ejemplo Arpa)
 `POST http://IP:7777/api/state` con JSON. Con `"partial":true` solo cambia lo que mandes, por ejemplo:
@@ -48,7 +61,7 @@ Otros valores de `show`: `descanso`, `negro`, `fondo`, `anuncios`. `bg`: `{"id":
 - `src/parts/screens-out.js`: motor de salida (proyector, OBS, vista previa) y fondos animados.
 - `src/parts/screens.js`: consola, Biblia, prédica, conexión y guía.
 - `src/parts/screens.css`: estilos de la consola y de la salida.
-- `servidor/taber-screens.js`: el servidor para IP. Para rehacer el .exe: `npx @yao-pkg/pkg servidor/taber-screens.js -t node22-win-x64 -o TaberScreens.exe` (con `index.html` como asset).
+- `servidor/taber-screens.js`: el servidor para IP. Para rehacer el paquete, ver «Armar el paquete para la iglesia».
 
 ## Publicarlo (GitHub y Vercel)
 
