@@ -49,6 +49,13 @@ ANADIR UNA CANCION
    Para cambiar la intensidad de una seccion, clic en la etiqueta de color.
 
 
+SE ACTUALIZA SOLO
+-----------------
+Cada vez que abren Taber Screens (y despues cada hora) revisa si hay version nueva
+en internet y la descarga sola. No hay que copiar archivos. Si no hay internet,
+sigue funcionando con la version que ya tiene.
+
+
 SI ALGO FALLA
 -------------
 - La ventana negra se cierra sola: toma una foto y mandasela a Ricardo.

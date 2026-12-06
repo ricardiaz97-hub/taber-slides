@@ -52,6 +52,9 @@ La computadora de la iglesia tiene Windows viejo: el programa usa Node 12, que s
 5. Las Biblias y las canciones **no se suben al repositorio** (es público y tienen derechos de autor); van solo en el ZIP, que se guarda en la carpeta «Taber Screens» de Google Drive.
 6. Las canciones que añada el equipo se guardan en `biblioteca.json` junto al programa (con `biblioteca-respaldo.json`). Al actualizar el programa en la iglesia, no borrar esos dos archivos.
 
+### Se actualiza solo
+Al abrir y cada hora, el programa descarga `https://taber-slides.vercel.app/` y, si cambió, la guarda como `index.html` junto al programa (la anterior queda en `index-anterior.html`). Basta con publicar en `main`. Sin internet sigue con la que tiene. `NO_UPDATE=1` lo apaga y `TABER_UPDATE_URL` cambia la dirección. El programa en sí (`TaberScreens.exe`) no se actualiza solo: solo hace falta reemplazarlo si cambia `servidor/taber-screens.js`.
+
 ### Para que otra computadora mande órdenes (por ejemplo Arpa)
 `POST http://IP:7777/api/state` con JSON. Con `"partial":true` solo cambia lo que mandes, por ejemplo:
 `{"partial":true,"show":"texto","level":5,"textRev":12,"text":{"kind":"letra","lines":["Primera línea","Segunda línea"]}}`

@@ -6,7 +6,7 @@
    - http://localhost:7777/obs      → Fuente de navegador en OBS (letras con fondo transparente)
    Otra computadora (por ejemplo Arpa) puede mandar órdenes con POST /api/state. */
 'use strict';
-const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),{exec}=require('child_process');
+const http=require('http'),https=require('https'),crypto=require('crypto'),fs=require('fs'),path=require('path'),os=require('os'),{exec}=require('child_process');
 
 const PORT=+(process.env.PORT||process.argv[2]||7777);
 /* Busca index.html: junto al programa (para actualizar sin reconstruir), o el que viene adentro */
@@ -15,7 +15,40 @@ function findIndex(){
   for(const p of near){try{if(fs.statSync(p).isFile())return p}catch(e){}}
   return null;
 }
-const INDEX=findIndex();
+let INDEX=findIndex();
+/* ===== Actualización automática =====
+   Al abrir y cada hora, descarga la versión más nueva de Taber (la misma de la página web)
+   y la guarda como index.html junto al programa. Sin internet, sigue con la que tiene.
+   Las páginas ya abiertas no cambian a mitad del culto: la versión nueva se ve al volver a abrir Taber. */
+const UPDATE_URL=process.env.TABER_UPDATE_URL||'https://taber-slides.vercel.app/';
+let updateInfo={checked:null,updated:null,ok:null,msg:'Todavía no revisé'};
+function fetchText(url,hops){
+  return new Promise((res,rej)=>{
+    const req=(url.indexOf('https:')===0?https:http).get(url,{timeout:15000,headers:{'User-Agent':'TaberScreens','Cache-Control':'no-cache'}},r=>{
+      if(r.statusCode>=300&&r.statusCode<400&&r.headers.location&&(hops||0)<4){r.resume();return res(fetchText(new URL(r.headers.location,url).toString(),(hops||0)+1))}
+      if(r.statusCode!==200){r.resume();return rej(new Error('HTTP '+r.statusCode))}
+      const ch=[];r.on('data',d=>ch.push(d));r.on('end',()=>res(Buffer.concat(ch)));r.on('error',rej);
+    });
+    req.on('timeout',()=>req.destroy(new Error('sin respuesta')));req.on('error',rej);
+  });
+}
+function hash(b){return crypto.createHash('sha1').update(b).digest('hex')}
+function checkUpdate(){
+  if(process.env.NO_UPDATE)return Promise.resolve();
+  updateInfo.checked=new Date().toISOString();
+  return fetchText(UPDATE_URL).then(buf=>{
+    const txt=buf.toString('utf8');
+    if(buf.length<150000||txt.indexOf('TS_API')<0||txt.indexOf('<title>')<0)throw new Error('la página descargada no parece Taber');
+    const dest=path.join(DATA_DIR,'index.html');
+    let cur=null;try{cur=fs.readFileSync(dest)}catch(e){}
+    if(cur&&hash(cur)===hash(buf)){updateInfo.ok=true;updateInfo.msg='Ya está en la última versión';return}
+    try{if(cur)fs.writeFileSync(path.join(DATA_DIR,'index-anterior.html'),cur)}catch(e){}
+    const tmp=dest+'.tmp';fs.writeFileSync(tmp,buf);fs.renameSync(tmp,dest);
+    INDEX=dest;updateInfo.ok=true;updateInfo.updated=new Date().toISOString();updateInfo.msg='Taber se actualizó solo';
+    console.log('   ✓ Taber se actualizó a la versión más nueva. Se verá al volver a abrir Taber en el navegador.');
+  }).catch(e=>{updateInfo.ok=false;updateInfo.msg='No se pudo revisar si hay versión nueva ('+e.message+'). Se usa la que ya está.'});
+}
+
 /* Biblias en el formato de Arpa: carpeta "biblia" junto al programa (copiada de Stageline/utilities/biblia) */
 function findBibleDir(){
   const near=[path.join(path.dirname(process.execPath),'biblia'),path.join(process.cwd(),'biblia'),path.join(__dirname,'..','biblia'),path.join(__dirname,'biblia')];
@@ -75,7 +108,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&(p==='/'||p==='/index.html'||p==='/pantalla'||p==='/obs'||p==='/consola')){
       return send(res,200,fs.readFileSync(INDEX),'text/html; charset=utf-8');
     }
-    if(p==='/api/info')return send(res,200,JSON.stringify({app:'taber-screens',v:1,port:PORT,ips:ips(),screens:screens(),host:os.hostname()}),'application/json');
+    if(p==='/api/info')return send(res,200,JSON.stringify({app:'taber-screens',v:2,port:PORT,ips:ips(),screens:screens(),host:os.hostname(),update:updateInfo}),'application/json');
     if(p==='/api/events'){
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive','Access-Control-Allow-Origin':'*','X-Accel-Buffering':'no'});
       res.write('retry: 1500\n\n');
@@ -150,5 +183,9 @@ server.listen(PORT,'0.0.0.0',()=>{
   console.log('\n   Las pantallas tienen que estar en la misma red Wi-Fi.');
   console.log('   Las canciones se guardan en: '+LIB);
   console.log('   No cierres esta ventana mientras dure el culto.\n');
-  if(!process.env.NO_BROWSER)openBrowser();
+  /* Primero revisa si hay versión nueva (máx. ~15 s) y luego abre el navegador, para que ya se vea la nueva */
+  console.log('   Revisando si hay versión nueva de Taber…');
+  const t0=Date.now();
+  checkUpdate().then(()=>{console.log('   '+updateInfo.msg+'\n');if(!process.env.NO_BROWSER)openBrowser()});
+  setInterval(checkUpdate,60*60*1000);
 });

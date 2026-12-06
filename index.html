@@ -3549,6 +3549,7 @@ function boot(){
     S.rest=restState();
     push();
     if(srv)document.body.classList.add('ts-served');
+    if(srv&&srv.update&&srv.update.updated&&(Date.now()-Date.parse(srv.update.updated))<10*60*1000)API.toast('✓ Taber se actualizó solo a la versión más nueva.');
     openHome();
   });
 }
