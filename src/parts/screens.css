@@ -207,3 +207,37 @@ html:has(.ts-outbody.obs){background:transparent!important}
 /* Vista previa en la consola: sin animaciones de tiempo largo para que no estorbe */
 .ts-out.pv .ts-card.lv6.in .ts-lines{animation:none}
 
+
+/* ===== Lenguaje de diseño en la barra y en la salida ===== */
+.ts-themebox{display:flex;align-items:center;gap:8px;margin-left:4px}
+.ts-themebox span{font:600 11px/1 var(--ui-display);letter-spacing:.18em;text-transform:uppercase;color:var(--ui-faint)}
+.ts-themesel{width:auto;min-width:170px;padding:9px 12px;font-weight:600}
+.ts-cardbtn.anu{padding:0;position:relative;display:block}
+.ts-thumb{position:absolute;inset:0;overflow:hidden;display:block;pointer-events:none}
+.ts-thumb .deck{position:absolute;inset:0}
+.ts-thumb .stage{transform-origin:0 0}
+.ts-anum{position:absolute;left:6px;top:6px;z-index:2;font:700 12px/1 var(--ui-display);background:rgba(0,0,0,.75);color:var(--ui-fg);padding:5px 7px}
+.ts-cardbtn.anu.live{box-shadow:inset 0 0 0 4px var(--ui-acc),0 0 22px var(--ui-acc-glow)}
+.ts-cardbtn.anu.live .ts-anum{background:var(--ui-acc);color:var(--ui-ink)}
+
+/* Resplandor: azul de concierto, luz cálida, serif cursiva */
+.ts-out[data-theme="resplandor"]{--acc:#FFC98A;--acc2:#FFE2B9}
+.ts-out[data-theme="resplandor"] .ts-card .glow,.ts-out[data-theme="resplandor"] .ts-rt .glow{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;color:#FFD9A6;text-shadow:0 0 34px rgba(255,190,120,.7)}
+.ts-out[data-theme="resplandor"] .ts-ref,.ts-out[data-theme="resplandor"] .ts-eye,.ts-out[data-theme="resplandor"] .ts-rs,.ts-out[data-theme="resplandor"] .ts-clock{font-family:"Archivo",sans-serif}
+.ts-out[data-theme="resplandor"] .ts-vbox{background:linear-gradient(150deg,rgba(10,16,48,.72),rgba(5,10,34,.55));box-shadow:inset 0 0 0 1px rgba(190,210,255,.35);clip-path:none;border-radius:4px}
+.ts-out[data-theme="resplandor"] .ts-ts{color:#D6DDF2}
+.ts-out[data-theme="resplandor"] .ts-pn{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;color:#FFD9A6;text-shadow:0 0 60px rgba(255,190,120,.55)}
+.ts-out[data-theme="resplandor"] .ts-lines,.ts-out[data-theme="resplandor"] .ts-tt{letter-spacing:-.03em}
+
+/* Permanecemos: negro verdoso, amarillo, Unbounded y Space Grotesk */
+.ts-out[data-theme="permanecemos"]{--acc:#FFD60A;--acc2:#FFD60A}
+.ts-out[data-theme="permanecemos"] .ts-card{font-family:"Space Grotesk","Archivo",sans-serif}
+.ts-out[data-theme="permanecemos"] .ts-lines{font-weight:700;letter-spacing:-.01em}
+.ts-out[data-theme="permanecemos"] .ts-tt,.ts-out[data-theme="permanecemos"] .ts-rt{font-family:"Unbounded","Archivo",sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:-.02em}
+.ts-out[data-theme="permanecemos"] .ts-card .glow,.ts-out[data-theme="permanecemos"] .ts-rt .glow{color:#FFD60A;text-shadow:0 0 26px rgba(255,214,10,.45)}
+.ts-out[data-theme="permanecemos"] .ts-ref,.ts-out[data-theme="permanecemos"] .ts-eye,.ts-out[data-theme="permanecemos"] .ts-rs,.ts-out[data-theme="permanecemos"] .ts-clock{font-family:"JetBrains Mono",monospace;font-weight:500}
+.ts-out[data-theme="permanecemos"] .ts-ref{color:#FFD60A}
+.ts-out[data-theme="permanecemos"] .ts-vbox{background:linear-gradient(150deg,rgba(3,11,7,.82),rgba(3,11,7,.6));box-shadow:inset 0 0 0 1px rgba(94,220,148,.45)}
+.ts-out[data-theme="permanecemos"] .ts-vt{font-family:"Space Grotesk","Archivo",sans-serif;font-weight:500}
+.ts-out[data-theme="permanecemos"] .ts-pn{font-family:"Unbounded",sans-serif;font-weight:900;color:#FFD60A;text-shadow:none}
+.ts-out[data-theme="permanecemos"] .ts-rlogo{filter:none}

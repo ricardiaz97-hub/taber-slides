@@ -581,7 +581,7 @@ function accentPicker(cur_,onPick,allowInherit){
   return wrap;
 }
 function themeSel(){
-  var sel=h('select',{class:'u-sel',id:'p-theme',onchange:function(e){P.theme=e.target.value;scheduleSave();renderAll(false)}},h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'));
+  var sel=h('select',{class:'u-sel',id:'p-theme',onchange:function(e){P.theme=e.target.value;scheduleSave();renderAll(false);if(window.TS_syncTheme)TS_syncTheme(P.theme,'anuncios')}},h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'));
   sel.value=P.theme||'vidrio';return sel;
 }
 var rsT=0;
@@ -1121,9 +1121,16 @@ window.TS_API={
   logo:function(){return P&&P.logo||null},
   name:function(){return P?P.name:''},
   /* Anuncios vigentes listos para mandarlos a las pantallas */
-  deck:function(){var live=liveSlides();return rsReady(live).then(function(){return {html:deckHTML({slides:live}),names:live.map(function(s){return label(s)}),count:live.length,auto:P.autoplay===true,secs:P.autoSeconds||12}})},
-  onChange:null
+  deck:function(){var live=liveSlides();return rsReady(live).then(function(){return {thumbs:live.map(thumbDeck),skipped:P.slides.length-live.length,html:deckHTML({slides:live}),names:live.map(function(s){return label(s)}),count:live.length,auto:P.autoplay===true,secs:P.autoSeconds||12}})},
+  onChange:null,
+  theme:function(){return (P&&P.theme)||'vidrio'},
+  setTheme:function(t){if(!P||P.theme===t)return;P.theme=t;scheduleSave();renderAll(false)}
 };
+/* Miniatura fija de una diapositiva (para la lista de anuncios en Pantallas) */
+function thumbDeck(s){
+  var html=slideHTML(s,0).replace(/ id="s\d+"/,'').replace('class="slide','class="slide active');
+  return '<div class="deck static lite" data-theme="'+E(P.theme||'vidrio')+'" data-base="'+E(P.accent)+'" data-acc="'+E(P.accent)+'">'+skyHTML()+'<div class="viewport"><div class="stage">'+html+'</div></div></div>';
+}
 
 /* ===== Arranque ===== */
 function boot(){

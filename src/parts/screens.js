@@ -332,7 +332,7 @@ function loadBible(name){if(!name)return Promise.resolve(null);if(bibleCache[nam
 /* =====================================================================
    CONSOLA
    ===================================================================== */
-var S={rev:0,show:'descanso',level:D.set.level,bg:{id:D.set.bg},lite:D.set.lite,text:null,textRev:0,rest:{},deck:null};
+var S={rev:0,theme:'vidrio',show:'descanso',level:D.set.level,bg:{id:D.set.bg},lite:D.set.lite,text:null,textRev:0,rest:{},deck:null};
 var C={tab:'canciones',item:null,cards:[],live:-1,songId:null,passage:null};
 var preview=null,deckVer=0,deckDirty=false,deckNames=[];
 var el={};
@@ -371,16 +371,29 @@ function setShow(v){
 }
 function setLevel(l){S.level=l;D.set.level=l;save();push()}
 
+var deckThumbs=[],deckSkipped=0,deckT=0,deckBusy=null;
 function ensureDeck(){
   if(S.deck&&!deckDirty)return Promise.resolve();
-  API.toast('Preparando los anuncios…');
-  return API.deck().then(function(d){
-    deckVer++;deckDirty=false;deckNames=d.names;
-    S.deck={ver:deckVer,i:0,auto:d.auto,secs:d.secs};
+  if(deckBusy)return deckBusy;
+  deckBusy=API.deck().then(function(d){
+    deckVer++;deckDirty=false;deckNames=d.names;deckThumbs=d.thumbs||[];deckSkipped=d.skipped||0;
+    var i=S.deck?Math.min(S.deck.i||0,Math.max(0,d.count-1)):0;
+    S.deck={ver:deckVer,i:i,auto:d.auto,secs:d.secs};
     if(preview)preview.setDeck(deckVer,d.html,{lite:true});
     return Link.sendDeck(deckVer,d.html,{auto:d.auto,secs:d.secs,lite:D.set.lite});
-  });
+  }).then(function(){deckBusy=null},function(e){deckBusy=null;throw e});
+  return deckBusy;
 }
+/* Los anuncios se mandan solos a las pantallas: al abrir y cada vez que alguien los cambia */
+function refreshDeck(){
+  deckDirty=true;
+  ensureDeck().then(function(){
+    push();
+    if(C.item&&C.item.kind==='deck')openDeck();
+    if(C.tab==='anuncios'&&el.lib&&document.body.classList.contains('ts-mode'))drawLib();
+  }).catch(function(){});
+}
+function scheduleDeck(ms){clearTimeout(deckT);deckT=setTimeout(refreshDeck,ms==null?1500:ms)}
 
 /* ---------- Armado de la consola ---------- */
 function build(){
@@ -396,10 +409,16 @@ function build(){
     h('button',{type:'button',role:'tab','data-m':'redes','aria-selected':'false',onclick:function(){setMode('redes')}},'Redes'),
     h('button',{type:'button',role:'tab','data-m':'pantallas','aria-selected':'false',onclick:function(){setMode('pantallas')}},'Pantallas'));
   var brand=$('.u-brand');brand.parentNode.insertBefore(seg,brand.nextSibling);
+  /* Lenguaje de diseño: siempre visible, vale para Anuncios, Redes y Pantallas */
+  el.theme=h('select',{class:'u-sel ts-themesel',id:'tsTheme','aria-label':'Lenguaje de diseño',onchange:function(e){TS_syncTheme(e.target.value,'barra')}},
+    h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'));
+  el.theme.value=API.theme();
+  seg.parentNode.insertBefore(h('label',{class:'ts-themebox',for:'tsTheme'},h('span',{},'Diseño'),el.theme),seg.nextSibling);
   var homeBtn=h('button',{class:'u-btn sm th-homebtn',type:'button','aria-label':'Volver al menú de inicio',onclick:function(){openHome()}},'Inicio');
   brand.parentNode.insertBefore(homeBtn,brand);
-  el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide()}},'Guía');
+  el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide(document.body.classList.contains('ts-mode')?2:0)}},'Guía');
   $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
+  ['bExport','bPresent'].forEach(function(id){var b=document.getElementById(id);if(b)b.hidden=true});
   buildSide();drawLib();drawCards();
   document.addEventListener('keydown',keys);
 }
@@ -407,12 +426,12 @@ function setMode(m){
   var on=m==='pantallas',rd=m==='redes';
   [].forEach.call(document.querySelectorAll('.ts-seg button'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-m')===m?'true':'false')});
   $('.u-cols').hidden=on||rd;$('#tsConsole').hidden=!on;$('#pname').hidden=on||rd;
-  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=b===el.guideBtn?rd:(on||rd)});
+  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=(b.id==='bExport'||b.id==='bPresent')?true:b===el.guideBtn?rd:(on||rd)});
   if(window.RD)RD.show(rd);
   $('.u-brand small').textContent=on?'Pantallas y prédica':rd?'Historias, posts y portadas':'Creador de diapositivas';
   document.body.classList.toggle('ts-mode',on);document.body.classList.toggle('rd-mode',rd);
   if(on&&!preview){var pvIn=document.createElement('div');el.pv.appendChild(pvIn);preview=OUTM.Out(pvIn,{preview:true});preview.apply(Object.assign({},S,{rest:restState()}))}
-  if(on){drawLib();drawCards()}
+  if(on){drawLib();drawCards();if(deckDirty||!S.deck)scheduleDeck(0)}
 }
 
 function keys(e){
@@ -491,14 +510,14 @@ function drawConn(){
   }
   el.conn.appendChild(h('div',{class:'ts-row'},
     h('button',{class:'u-btn pri sm',type:'button',onclick:function(){Link.openWindow('pantalla')}},'Abrir pantalla'),
-    h('button',{class:'u-btn sm',type:'button',onclick:function(){openGuide()}},'Guía de conexión')));
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){openGuide(2)}},'Guía de conexión')));
 }
 
 /* ---------- Columna izquierda: biblioteca ---------- */
 var LIBTABS=[['canciones','Canciones'],['biblia','Biblia'],['predica','Prédica'],['anuncios','Anuncios']];
 function drawLib(){
   var L=el.lib;L.innerHTML='';
-  L.appendChild(h('div',{class:'u-tabs ts-tabs',role:'tablist'},LIBTABS.map(function(t){return h('button',{class:'u-tab',role:'tab',type:'button','aria-selected':C.tab===t[0]?'true':'false',onclick:function(){C.tab=t[0];drawLib()}},t[1])})));
+  L.appendChild(h('div',{class:'u-tabs ts-tabs',role:'tablist'},LIBTABS.map(function(t){return h('button',{class:'u-tab',role:'tab',type:'button','aria-selected':C.tab===t[0]?'true':'false',onclick:function(){C.tab=t[0];drawLib();if(t[0]==='anuncios'){if(deckNames.length)openDeck();else refreshDeck()}}},t[1])})));
   var body=h('div',{class:'ts-libbody'});L.appendChild(body);
   ({canciones:libSongs,biblia:libBible,predica:libSermon,anuncios:libDeck})[C.tab](body);
 }
@@ -632,11 +651,12 @@ function shrink(file,max){
 }
 
 function libDeck(b){
-  b.appendChild(h('p',{class:'ts-hint'},'Son las diapositivas vigentes de la sección Anuncios. Las que ya pasaron no salen.'));
-  b.appendChild(h('button',{class:'u-btn pri',type:'button',onclick:function(){deckDirty=true;ensureDeck().then(function(){openDeck();API.toast('Anuncios listos en las pantallas')})}},S.deck?(deckDirty?'Actualizar anuncios (hubo cambios)':'Volver a enviar anuncios'):'Enviar anuncios a las pantallas'));
-  if(S.deck)b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:openDeck},'Ver la lista'));
+  var n=deckNames.length;
+  b.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' anuncio listo en las pantallas':' anuncios listos en las pantallas')):'Preparando los anuncios…'));
+  b.appendChild(h('p',{class:'ts-hint'},'Se toman solos de la sección Anuncios y se actualizan cada vez que alguien los cambia. Haz clic en uno, en el centro, para pasarlo.'));
+  if(deckSkipped)b.appendChild(h('p',{class:'ts-hint'},deckSkipped+(deckSkipped===1?' anuncio no sale porque ya pasó su fecha.':' anuncios no salen porque ya pasó su fecha.')+' Para que salgan, cambia la fecha en Anuncios.'));
 }
-function openDeck(){C.item={kind:'deck'};C.cards=deckNames.map(function(n,i){return {kind:'anuncio',label:(i<9?'0':'')+(i+1)+' · '+n,i:i}});C.live=S.show==='anuncios'&&S.deck?S.deck.i:-1;drawCards()}
+function openDeck(){C.item={kind:'deck'};C.cards=deckNames.map(function(n,i){return {kind:'anuncio',label:(i<9?'0':'')+(i+1)+' · '+n,i:i,thumb:deckThumbs[i]}});C.live=S.show==='anuncios'&&S.deck?S.deck.i:-1;drawCards()}
 
 /* ---------- Centro: pantallas del elemento elegido ---------- */
 function drawCards(soft){
@@ -667,26 +687,43 @@ function drawCards(soft){
     if(c.kind==='letra')body=h('span',{class:'tx'},c.lines.join('\n').replace(/\*/g,''));
     else if(c.kind==='verso')body=h('span',{class:'tx'},h('b',{},c.label),'\n'+String(c.text.text).replace(/\*/g,''));
     else if(c.kind==='predica'){var t=c.text;body=t.kind==='imagen'?h('img',{src:t.src,alt:''}):h('span',{class:'tx'},h('b',{},ITEM_NAMES[c.item.kind]),'\n'+(t.title||t.text||'').replace(/\*/g,'')+(t.ref?'\n'+t.ref:''))}
+    else if(c.kind==='anuncio'&&c.thumb){body=h('span',{class:'ts-thumb'});body.innerHTML=c.thumb;}
     else body=h('span',{class:'tx'},c.label);
-    grid.appendChild(h('button',{type:'button',class:'ts-cardbtn'+(i===C.live&&S.show!=='fondo'?' live':''),onclick:function(){goCard(i)}},body));
+    var cb=h('button',{type:'button',class:'ts-cardbtn'+(c.kind==='anuncio'?' anu':'')+(i===C.live&&S.show!=='fondo'?' live':''),title:c.label,onclick:function(){goCard(i)}},body);
+    if(c.kind==='anuncio')cb.appendChild(h('span',{class:'ts-anum'},String(i+1)));
+    grid.appendChild(cb);
   });
   if(!C.cards.length)grid.appendChild(h('p',{class:'ts-empty'},'No hay pantallas todavía.'));
   M.appendChild(grid);
+  fitDeckThumbs(grid);
 }
+function fitDeckThumbs(root){
+  requestAnimationFrame(function(){[].forEach.call(root.querySelectorAll('.ts-thumb'),function(t){var k=t.clientWidth/1920,st=t.querySelector('.stage');if(k>0&&st)st.style.transform='scale('+k+')'})});
+}
+window.addEventListener('resize',function(){if(el.mid)fitDeckThumbs(el.mid)});
 
+window.TS_syncTheme=function(t,from){
+  if(['vidrio','resplandor','permanecemos'].indexOf(t)<0)return;
+  if(from!=='anuncios')API.setTheme(t);
+  if(from!=='redes'&&window.RD&&RD.setStyle)RD.setStyle(t);
+  if(el.theme)el.theme.value=t;
+  if(S.theme!==t){S.theme=t;push()}
+  scheduleDeck(300);
+};
 /* Cuando llega un estado de otra computadora (por ejemplo Arpa por la red), la consola lo muestra */
 Link.onRemote=function(st){S=Object.assign(S,st);if(preview)preview.apply(S);drawLiveBar()};
 
 /* =====================================================================
    GUÍA (sale al abrir)
    ===================================================================== */
-function openGuide(){
+function openGuide(start){
+  var off=start===2?1:0;
   var box=h('div',{class:'ts-guide'});
   var close=API.dlg('Taber',box,null);
   var dlgEl=box.parentNode;dlgEl.classList.add('ts-gdlg');
   function step(n,q,opts,extra){
     box.innerHTML='';
-    box.appendChild(h('div',{class:'ts-gstep'},'Paso '+n));
+    box.appendChild(h('div',{class:'ts-gstep'},'Paso '+(n-off)));
     box.appendChild(h('p',{class:'ts-gq'},q));
     if(extra)box.appendChild(extra);
     if(opts)box.appendChild(h('div',{class:'ts-gopts'},opts.map(function(o){return h('button',{class:'ts-gopt'+(o.pri?' pri':''),type:'button',onclick:o.go},h('b',{},o.t),o.d?h('span',{},o.d):null)})));
@@ -697,7 +734,7 @@ function openGuide(){
   function s2(){step(2,'Okay. ¿Conectarás las pantallas por IP o por cable?',[
     {t:'Por IP',d:'Por la red Wi‑Fi: televisores, otra computadora o el OBS',pri:true,go:sIP},
     {t:'Por cable',d:'El proyector va conectado por HDMI a esta computadora',go:sCable},
-    {t:'← Atrás',go:s1}])}
+    off?null:{t:'← Atrás',go:s1}].filter(Boolean))}
   function sCable(){
     step(3,'Conecta el proyector por HDMI a esta computadora.',null,h('ol',{class:'ts-gsteps'},
       h('li',{},'Pulsa ',h('kbd',{},'Windows'),' + ',h('kbd',{},'P'),' y elige ',h('b',{},'Extender'),'.'),
@@ -737,7 +774,7 @@ function openGuide(){
         {t:'← Atrás',go:s2}],ex);
     }
   }
-  s1();
+  if(start===2)s2();else s1();
 }
 
 /* Las canciones de Arpa (canciones-arpa.json junto a TaberScreens.exe) se traen solas; si cambian, se actualizan */
@@ -772,9 +809,11 @@ function syncServerBibles(){
 function boot(){
   if(window.TS_IS_OUTPUT){startOutput();return}
   if(!$('.u-app'))return;
-  API.onChange=function(){if(S.deck)deckDirty=true};
+  API.onChange=function(){deckDirty=true;scheduleDeck(1500)};
   build();
+  S.theme=API.theme();if(window.RD&&RD.setStyle)RD.setStyle(S.theme);
   Link.init().then(function(srv){
+    scheduleDeck(800);
     if(srv)loadServerLib().then(function(){S.level=D.set.level;S.bg=S.bg&&S.bg.id==='media'?S.bg:{id:D.set.bg};syncServerBibles();syncServerSongs();drawLib();drawBgs();drawCards();push()});
     S.rest=restState();
     push();
@@ -794,8 +833,8 @@ function openHome(){
       h('div',{class:'th-head'},h('span',{class:'u-mark','aria-hidden':'true'}),h('div',{},h('b',{},'Taber Slides'),h('small',{},'¿Qué vas a hacer hoy?'))),
       h('div',{class:'th-grid'},
         card('anuncios','01','Anuncios','Arma las diapositivas del culto desde los mensajes de WhatsApp.',function(){setMode('anuncios')}),
-        card('redes','02','Redes','Historias, posts y portadas 16:9 con fotos del culto y el estilo Permanecemos.',function(){setMode('redes')}),
-        card('pantallas','03','Conectar a pantallas','Proyector, prédica y letras en vivo. Te guía paso a paso.',function(){setMode('pantallas');openGuide()})),
+        card('redes','02','Redes','Historias, posts y portadas 16:9 con fotos del culto, en el lenguaje de diseño elegido.',function(){setMode('redes')}),
+        card('pantallas','03','Conectar a pantallas','Proyector, prédica y letras en vivo. Te guía paso a paso.',function(){setMode('pantallas');openGuide(2)})),
       h('p',{class:'th-foot'},'Puedes cambiar en cualquier momento con los botones de arriba o con «Inicio».')));
   document.body.appendChild(back);
   var f=back.querySelector('.th-card');if(f)f.focus();
