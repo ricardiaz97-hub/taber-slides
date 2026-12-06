@@ -346,7 +346,8 @@ function rsReady(list){
 function slideHTML(s,i){
   s=rsView(s);
   var T=TYPES[s.type];
-  return '<section class="slide'+(T.cls?' '+T.cls:'')+'" id="s'+(i+1)+'" data-title="'+E(s.eyebrow||T.name)+'" data-acc="'+E(s.accent||'')+'"'+(s.until?' data-until="'+E(s.until)+'"':'')+' aria-label="'+E(T.name)+'">'+(T.noChrome?'':chromeHTML(s))+T.render(s.d,s)+'</section>';
+  var tzv=(+P.tz||1)*(+s.tz||1),tzsv=(P.tzs==null?1.25:+P.tzs)*(+s.tzs||1);
+  return '<section class="slide'+(T.cls?' '+T.cls:'')+'" style="--tz:'+tzv.toFixed(3)+';--tzs:'+tzsv.toFixed(3)+'" id="s'+(i+1)+'" data-title="'+E(s.eyebrow||T.name)+'" data-acc="'+E(s.accent||'')+'"'+(s.until?' data-until="'+E(s.until)+'"':'')+' aria-label="'+E(T.name)+'">'+(T.noChrome?'':chromeHTML(s))+T.render(s.d,s)+'</section>';
 }
 function skyHTML(){return '<div class="sky" aria-hidden="true"><div class="stars"></div><div class="ring"></div><div class="grain"></div></div>'}
 function deckHTML(opt){
@@ -648,6 +649,14 @@ function pmPhotoSec(s){
   return sec('Foto Permanecemos',nodes);
 }
 function sec(title,nodes){return h('div',{class:'u-sec'},h('h3',{class:'u-h'},title),nodes)}
+/* Control de tamaño (60 % a 200 %). obj[key] guarda el multiplicador. */
+function sizeSlider(id,label,obj,key,def,help){
+  var v=obj[key]==null?def:+obj[key],out=h('output',{},Math.round(v*100)+'%'),t=0;
+  var inp=h('input',{type:'range',class:'u-rng',id:id,min:.6,max:2,step:.05,value:v,'aria-label':label,
+    oninput:function(e){obj[key]=+e.target.value;out.textContent=Math.round(e.target.value*100)+'%';clearTimeout(t);t=setTimeout(function(){renderPreview(false)},120);scheduleSave()},
+    onchange:function(){scheduleSave();renderAll(false)}});
+  return h('div',{class:'u-field'},h('label',{for:id},label,' ',out),inp,help?h('p',{class:'u-help'},help):null);
+}
 function renderPanel(){
   var panel=$('#panel'),keep=panel.scrollTop,body=$('#pbody');body.innerHTML='';
   $$('.u-tab',panel).forEach(function(t){t.setAttribute('aria-selected',t.dataset.t===tab?'true':'false')});
@@ -667,6 +676,9 @@ function renderPanel(){
       design.push(fieldEl({k:'logo2',t:'image',logo:true,label:'Logo adicional (opcional)'},s,dctx));
       design.push(fieldEl({k:'hideLogo',t:'check',label:'Ocultar el logo de la iglesia aquí'},s,dctx));
     }
+    design.push(sizeSlider('tz-'+s.id,'Tamaño del texto aquí',s,'tz',1,null));
+    design.push(sizeSlider('tzs-'+s.id,'Texto pequeño aquí (etiquetas, fechas)',s,'tzs',1,'Se suma al tamaño general de Ajustes. Si algo se sale de la diapositiva, bájalo un poco.'));
+    design.push(h('button',{class:'u-btn sm',type:'button',onclick:function(){delete s.tz;delete s.tzs;scheduleSave();renderAll(false)}},'Tamaño normal en esta diapositiva'));
     body.appendChild(sec('Diseño',design));
     var guess=guessSlideDate(s),when=[h('div',{class:'u-field'},h('label',{for:'u-'+s.id},'Mostrar hasta (último día)'),
       h('input',{class:'u-in',id:'u-'+s.id,type:'date',value:s.until||'',onchange:function(e){s.until=e.target.value||'';scheduleSave();renderAll(false)}}),
@@ -685,6 +697,9 @@ function renderPanel(){
     body.appendChild(sec('Estilo',[
       h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y el Destello.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
       h('div',{class:'u-field'},h('span',{class:'u-lab'},'Color principal'),accentPicker(P.accent,function(a){P.accent=a;scheduleSave();renderAll(false)},false),h('p',{class:'u-help'},'Cada diapositiva puede cambiarlo en su propio panel.'))]));
+    body.appendChild(sec('Tamaño del texto',[
+      sizeSlider('p-tz','Texto de todas las diapositivas',P,'tz',1,null),
+      sizeSlider('p-tzs','Texto pequeño (etiquetas, fechas, horarios)',P,'tzs',1.25,'Sirve en los tres lenguajes de diseño. Cada diapositiva puede ajustarse más en su propio panel.')]));
     if(P.theme==='resplandor')body.appendChild(rsLookSec());
     if(P.theme==='permanecemos')body.appendChild(pmLookSec());
     body.appendChild(sec('Logo de la iglesia',[

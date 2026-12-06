@@ -44,7 +44,16 @@ def scope(css,prefix='.deck '):
 
 logo='data:image/png;base64,'+b64(P/'logo-default.png')
 js='\n'.join((P/f).read_text(encoding='utf-8') for f in ['resplandor.js','permanecemos.js','app.js','screens-out.js','screens.js','redes.js']).replace('%%LOGO%%',logo)
-theme=scope((P/'theme-vidrio.css').read_text(encoding='utf-8'))+'\n'+scope((P/'theme-resplandor.css').read_text(encoding='utf-8'))+'\n'+scope((P/'theme-permanecemos.css').read_text(encoding='utf-8'))
+def tz(css):
+    """Tamaño de texto editable: cada font-size de los temas se multiplica por --tz (texto) o --tzs (texto pequeño, 30px o menos)."""
+    def rep(m):
+        v=m.group(1).strip()
+        if re.search(r'(\d|\.)(em|%)\b',v) and 'px' not in v: return m.group(0)
+        small=re.fullmatch(r'(\d+(?:\.\d+)?)px',v)
+        k='--tzs' if small and float(small.group(1))<=30 else '--tz'
+        return 'font-size:calc(('+v+')*var('+k+',1))'
+    return re.sub(r'font-size:([^;}]+)',rep,css)
+theme=scope(tz((P/'theme-vidrio.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-resplandor.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-permanecemos.css').read_text(encoding='utf-8')))
 ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')+'\n'+(P/'redes.css').read_text(encoding='utf-8')
 body=(P/'body.html').read_text(encoding='utf-8')
 fonts_css=font_css()

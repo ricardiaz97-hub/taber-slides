@@ -160,13 +160,14 @@ function Out(root,opt){
     else{el=document.createElement('img');el.src=src;el.alt=''}
     media.appendChild(el);
   }
+  var tzK=1;
   function renderText(tx,level){
     var old=[].slice.call(txt.children);
     old.forEach(function(c){c.classList.add('out');setTimeout(function(){c.remove()},650)});
     if(!tx||!tx.kind)return;
     var c=document.createElement('div');c.className='ts-card k-'+tx.kind+' lv'+(level||3);
     c.innerHTML=cardHTML(tx,opt.obs);txt.appendChild(c);
-    var sel=SEL[tx.kind];if(sel){var el=c.querySelector(sel),st=(opt.obs?STARTOBS:START)[tx.kind];if(el)fitText(el,c,st[0],st[1]*.6)}
+    var sel=SEL[tx.kind];if(sel){var el=c.querySelector(sel),st=(opt.obs?STARTOBS:START)[tx.kind];if(el)fitText(el,c,Math.round(st[0]*tzK),st[1]*.6*Math.min(1,tzK))}
     void c.offsetWidth;c.classList.add('in');
   }
   function renderRest(r){
@@ -199,7 +200,8 @@ function Out(root,opt){
         root.classList.toggle('lite',!!st.lite);
       }
       /* Texto */
-      var key=JSON.stringify(st.text||null)+'|'+(st.textRev||0);
+      tzK=+st.tz||1;
+      var key=JSON.stringify(st.text||null)+'|'+(st.textRev||0)+'|'+tzK;
       if(key!==last.text||lvl!==last.lvl&&st.text&&st.text.kind==='letra'){
         if(key!==last.text)renderText(st.text,lvl);else{var cc=txt.querySelector('.ts-card:not(.out)');if(cc)cc.className=cc.className.replace(/lv\d/,'lv'+lvl)}
         last.text=key;

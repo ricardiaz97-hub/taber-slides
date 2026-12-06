@@ -339,7 +339,7 @@ var el={};
 
 function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:API.logo()}}
 function push(){
-  S.rev++;S.rest=restState();S.lite=D.set.lite;
+  S.rev++;S.rest=restState();S.lite=D.set.lite;S.tz=D.set.tz||1;
   Link.send(JSON.parse(JSON.stringify(S)));
   if(preview)preview.apply(S);
   drawLiveBar();drawCards(true);
@@ -428,11 +428,15 @@ function buildSide(){
   el.bgs=h('div',{class:'ts-bgs'});
   var mediaIn=h('input',{type:'file',accept:'image/*,video/*',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;API.toast('Cargando '+f.name+'…');Link.upload(f).then(function(url){S.bg={id:'media',src:url,kind:/^video/.test(f.type)?'video':'image',name:f.name};D.set.bg='resplandor';drawBgs();push()}).catch(function(){API.toast('No se pudo cargar el archivo.')});e.target.value=''}});
   el.mediaIn=mediaIn;
+  var tzOut=h('output',{},Math.round((D.set.tz||1)*100)+'%'),tzT=0;
+  var tzIn=h('input',{type:'range',class:'u-rng',id:'ts-tz',min:.6,max:1.6,step:.05,value:D.set.tz||1,oninput:function(e){D.set.tz=+e.target.value;tzOut.textContent=Math.round(e.target.value*100)+'%';save();clearTimeout(tzT);tzT=setTimeout(push,200)}});
+  el.tzBox=h('div',{class:'u-field'},h('label',{for:'ts-tz'},'Tamaño de la letra ',tzOut),tzIn,h('p',{class:'ts-hint'},'Canciones, Biblia y prédica. Si una pantalla tiene mucho texto, igual se acomoda sola para que quepa.'));
   var lite=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.lite,onchange:function(e){D.set.lite=e.target.checked;save();push()}}),'Modo ligero (para computadoras lentas)');
   var restT=h('input',{class:'u-in',type:'text',value:D.set.restTitle,oninput:function(e){D.set.restTitle=e.target.value;save();clearTimeout(restT._t);restT._t=setTimeout(push,400)}});
   var restS=h('input',{class:'u-in',type:'text',value:D.set.restSub,oninput:function(e){D.set.restSub=e.target.value;save();clearTimeout(restS._t);restS._t=setTimeout(push,400)}});
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'En vivo'),el.pv,el.liveBar,el.bigs));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Tamaño'),el.tzBox));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,lite));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantalla de descanso'),
     h('div',{class:'u-field'},h('span',{class:'u-lab'},'Título'),restT),h('div',{class:'u-field'},h('span',{class:'u-lab'},'Debajo'),restS),

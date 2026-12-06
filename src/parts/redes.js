@@ -141,7 +141,11 @@ var RD=(function(){
       if(sym)symbol(x,x0*s,(base-sz/2-fp*.36)*s,sz*s);var px0=(x0+symW())*s;x.textAlign='left';
       segs.forEach(function(g){font(g.em);x.fillStyle=g.em?TH.acc:(color||TH.fg);x.fillText(g.t,px0,base*s);px0+=x.measureText(g.t).width});spaced(x,0)}};
   }
-  function symIt(c,size){return {h:size,draw:function(top,X,W){symbol(c.x,(X+W/2-size/2)*c.s,top*c.s,size*c.s)}}}
+  /* Tamaños editables: t = títulos y texto grande, b = texto, s = texto pequeño, e = logo y gráficos */
+  var KDEF={t:1,b:1.15,s:1.35,e:1.1};
+  function kOf(){return Object.assign({},KDEF,S.k||{})}
+  function sized(z){var k=kOf();return {title:z.title*k.t,big:z.big*k.t,verse:z.verse*k.b,mono:z.mono*k.s,logo:z.logo*k.e,bars:z.bars*k.e}}
+  function symIt(c,size){size=size*(c.ke||1);return {h:size,draw:function(top,X,W){symbol(c.x,(X+W/2-size/2)*c.s,top*c.s,size*c.s)}}}
   function monoIt(c,text,px,color,align,square){
     if(!text)return null;return {h:px,draw:function(top,X,W){var y=top+px*.82,tx=X;
       if(square&&align!=='center'&&align!=='right'){c.x.fillStyle=color;c.x.fillRect(X*c.s,(y-px*.78)*c.s,px*.78*c.s,px*.78*c.s);tx=X+px*.78+8}
@@ -223,7 +227,7 @@ var RD=(function(){
     var area=areaFor(p,S.fmt);
     return Promise.all([p.src?photoCanvas(p,area,f,scale,raw):Promise.resolve(null),logoImg(),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null]).then(function(r){
       if(r[0]){x.imageSmoothingQuality='high';x.drawImage(r[0],area[0]*s,area[1]*s,area[2]*s,area[3]*s)}
-      var g=gfx(p),c={x:x,s:s,fmt:S.fmt,u:f.u,uh:f.H/f.W*f.u,Wpx:W,Hpx:H,sf:Object.assign({},SAFE[S.fmt]),z:SZ[S.fmt],g:g,sh:g.sombra==null?1:g.sombra,lg:r[1],p:p,area:area};
+      var g=gfx(p),c={x:x,s:s,fmt:S.fmt,u:f.u,uh:f.H/f.W*f.u,Wpx:W,Hpx:H,sf:Object.assign({},SAFE[S.fmt]),z:sized(SZ[S.fmt]),ke:kOf().e,g:g,sh:g.sombra==null?1:g.sombra,lg:r[1],p:p,area:area};
       if(g.bars==='arriba'&&S.fmt!=='historia')c.sf.t=Math.max(c.sf.t,c.z.bars*.5);
       x.textBaseline='alphabetic';PRESETS[presetOf(p)].draw(c);
       return cv;
@@ -347,13 +351,24 @@ var RD=(function(){
     [].forEach.call(el.fmt.children,function(b){b.setAttribute('aria-selected',b.getAttribute('data-f')===S.fmt?'true':'false')});
     el.size.textContent=FMT[S.fmt].size+(sty()==='permanecemos'&&look().destello?' · con Destello':'');
   }
+  function sizeSec(){
+    var k=kOf();
+    function sl(key,label){
+      var out=h('output',{},Math.round(k[key]*100)+'%');
+      return h('div',{class:'u-field'},h('label',{for:'rd-k-'+key},label,' ',out),h('input',{type:'range',class:'u-rng',id:'rd-k-'+key,min:.6,max:2,step:.05,value:k[key],
+        oninput:function(e){S.k=Object.assign({},kOf());S.k[key]=+e.target.value;out.textContent=Math.round(e.target.value*100)+'%';save();later(160)}}));
+    }
+    return [h('h2',{class:'u-h'},'Tamaño'),sl('t','Títulos y texto grande'),sl('b','Texto (versículo)'),sl('s','Texto pequeño (fecha, lugar, referencia)'),sl('e','Logo y gráficos'),
+      h('p',{class:'u-help'},'Vale para todas las fotos. Piensa en cómo se ve en el celular: si dudas, más grande.'),
+      h('button',{class:'u-btn sm',type:'button',onclick:function(){S.k=null;save();drawSide();later(0)}},'Tamaños recomendados')];
+  }
   function drawSide(){
     var b=el.side,keep=b.scrollTop;b.innerHTML='';
     b.appendChild(h('h2',{class:'u-h'},'Lenguaje de diseño'));
     b.appendChild(h('div',{class:'rd-styles',role:'radiogroup','aria-label':'Lenguaje de diseño'},Object.keys(STY).map(function(k){var T=STY[k];
       return h('button',{type:'button',role:'radio',class:'rd-sty','aria-checked':k===sty()?'true':'false',onclick:function(){S.style=k;save();bakeCache={};drawSide();drawFmt();later(0)}},
         h('span',{class:'rd-sw','aria-hidden':'true'},T.sw.map(function(c){return h('i',{style:'background:'+c})})),h('b',{},T.name),h('span',{},T.desc))})));
-    [presetSec(),gfxSec(),textSec()].forEach(function(list){list.forEach(function(n){if(n)b.appendChild(n)})});
+    [presetSec(),gfxSec(),textSec(),sizeSec()].forEach(function(list){list.forEach(function(n){if(n)b.appendChild(n)})});
     if(sty()!=='permanecemos'){
       b.appendChild(h('h2',{class:'u-h'},'Fotos'));
       b.appendChild(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':'En Vidrio estelar las fotos van sin filtro, como en las diapositivas. La sombra y el brillo naranja hacen el resto.'));
