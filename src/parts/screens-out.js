@@ -179,6 +179,7 @@ function Out(root,opt){
   }
   function renderRest(r){
     r=r||{};var logo=r.logo||(window.TS_DEFAULT_LOGO||'');
+    rest.style.setProperty('--lk',String(+r.logoK||1));
     rest.innerHTML='<div class="ts-restc">'+(logo?'<img class="ts-rlogo" src="'+E(logo)+'" alt="">':'')+'<div class="ts-rt">'+R(r.title||'')+'</div>'+(r.sub?'<div class="ts-rs">'+R(r.sub)+'</div>':'')+(r.clock!==false?'<div class="ts-clock"></div>':'')+'</div>';
     tick();
   }

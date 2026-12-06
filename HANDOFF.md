@@ -67,7 +67,7 @@ Está en el README, en «Armar el paquete para la iglesia». Lo clave:
 
 ## Pendiente (pedido por Ricardo)
 
-1. **Logo del Taber más grande en la pantalla de descanso**, según el lenguaje de diseño activo.
+1. ~~Logo más grande en el descanso~~: hecho (logo protagonista, brillo según el diseño, control «Tamaño del logo»).
 2. **Pestaña clara para pasar imágenes y video**, con el video pre-renderizado o precargado para que no se trabe. El audio de esos videos debe salir **de la compu de Ricardo (Arpa)**, que está conectada a la consola, sincronizado con lo que se ve. Depende del punto 3.
 3. **Puente Arpa ↔ Taber Screens**, que Ricardo hará en su casa con Claude Code y su carpeta Stageline. Que su compu, en la misma red, pueda **enviar comandos y archivos** a Taber Screens y **recibir archivos** (por ejemplo los videos, para reproducir el audio en su compu). El servidor ya acepta `POST /api/state` (con `"partial":true`), `GET /api/events` (SSE) y `POST /api/media`; falta el lado de Arpa y la sincronía del video.
 4. **Más legibilidad y facilidad de uso** en general.

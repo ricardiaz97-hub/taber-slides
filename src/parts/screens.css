@@ -241,3 +241,14 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-out[data-theme="permanecemos"] .ts-vt{font-family:"Space Grotesk","Archivo",sans-serif;font-weight:500}
 .ts-out[data-theme="permanecemos"] .ts-pn{font-family:"Unbounded",sans-serif;font-weight:900;color:#FFD60A;text-shadow:none}
 .ts-out[data-theme="permanecemos"] .ts-rlogo{filter:none}
+
+/* Descanso: el logo es lo más grande y vistoso de la pantalla */
+.ts-restc{gap:22px}
+.ts-rlogo{width:auto;height:calc(470px * var(--lk,1));max-width:1500px;max-height:760px;object-fit:contain;filter:drop-shadow(0 0 60px rgba(255,140,60,.45)) drop-shadow(0 8px 30px rgba(0,0,0,.5))}
+.ts-rt{font-size:76px}
+.ts-rt:empty{display:none}
+.ts-rs{font-size:30px}
+.ts-clock{font-size:26px;margin-top:4px}
+.ts-out[data-theme="resplandor"] .ts-rlogo{filter:drop-shadow(0 0 70px rgba(255,200,140,.55)) drop-shadow(0 8px 30px rgba(0,0,10,.6))}
+.ts-out[data-theme="permanecemos"] .ts-rlogo{filter:drop-shadow(0 0 50px rgba(255,214,10,.35)) drop-shadow(0 8px 30px rgba(0,0,0,.6))}
+.ts-out.obs .ts-rlogo{display:none}

@@ -337,7 +337,7 @@ var C={tab:'canciones',item:null,cards:[],live:-1,songId:null,passage:null};
 var preview=null,deckVer=0,deckDirty=false,deckNames=[];
 var el={};
 
-function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:API.logo()}}
+function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:API.logo(),logoK:D.set.logoK||1}}
 function push(){
   S.rev++;S.rest=restState();S.lite=D.set.lite;S.tz=D.set.tz||1;
   Link.send(JSON.parse(JSON.stringify(S)));
@@ -471,7 +471,10 @@ function buildSide(){
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,lite));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantalla de descanso'),
     h('div',{class:'u-field'},h('span',{class:'u-lab'},'Título'),restT),h('div',{class:'u-field'},h('span',{class:'u-lab'},'Debajo'),restS),
-    h('p',{class:'ts-hint'},'Sale en vez del negro entre canciones. Usa el logo de Ajustes en Anuncios.')));
+    (function(){var out=h('output',{},Math.round((D.set.logoK||1)*100)+'%'),t=0;
+      return h('div',{class:'u-field'},h('label',{for:'ts-lk'},'Tamaño del logo ',out),h('input',{type:'range',class:'u-rng',id:'ts-lk',min:.5,max:1.4,step:.05,value:D.set.logoK||1,
+        oninput:function(e){D.set.logoK=+e.target.value;out.textContent=Math.round(e.target.value*100)+'%';save();clearTimeout(t);t=setTimeout(push,200)}}))})(),
+    h('p',{class:'ts-hint'},'Sale en vez del negro entre canciones. El logo es lo principal; el título y el texto de abajo pueden quedar vacíos. Usa el logo de Ajustes en Anuncios.')));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantallas'),el.conn));
   drawBgs();drawLiveBar();
   Link.on(drawConn);drawConn();
