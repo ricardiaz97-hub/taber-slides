@@ -3995,7 +3995,9 @@ var RD=(function(){
         glow(c,u*.8,uh*.2,u*.6,.12+.1*c.sh);shadeT(c,c.sf.t+100,.7*c.sh);shadeB(c,uh*(wd?.72:.6),.97*c.sh);bars(c);
         logoTop(c,'center',c.sf.t);
         var gt=TH.upper?up(plain(S.title)):plain(S.title);
-        if(gt){var gp=fitPx(c,TH.disp,gt,u*1.04,Math.min(uh*.3,u*.4),10,TH.dispLs);x.save();x.globalAlpha=.15;T(c,TH.disp,gp,gt,u/2,uh*(wd?.36:.3)+gp*.38,TH.fg,'center',TH.dispLs);x.restore()}
+        if(gt){var gp=fitPx(c,TH.disp,gt,u*1.04,Math.min(uh*.3,u*.4),10,TH.dispLs);x.save();x.globalAlpha=c.cut?.85:.15;T(c,TH.disp,gp,gt,u/2,uh*(wd?.36:.3)+gp*.38,c.cut?TH.acc:TH.fg,'center',TH.dispLs);x.restore()}
+        /* con recorte: la persona queda delante de las letras gigantes */
+        if(c.cut&&personAt(c,c.area,c.photo,c.cut,0))shadeB(c,uh*(wd?.5:.4),.9*c.sh);
         var mp=c.z.mono,o=S.orador&&S.orador.trim(),emF=TH.serif||TH.accF;
         var label=S.date&&S.date.trim()?{h:mp*2.4+(S.sub?mp*1.4:0),draw:function(top,X){var t=TH.monoUp?up(S.date):S.date,w=TW(c,TH.monoF,mp,t,.14)+14;x.strokeStyle=TH.fg;x.lineWidth=1.2*s;x.strokeRect(X*s,top*s,w*s,mp*1.9*s);T(c,TH.monoF,mp,t,X+7,top+mp*1.32,TH.fg,'left',.14);
           if(S.sub)T(c,TH.monoF,mp*.9,TH.monoUp?up(S.sub):S.sub,X,top+mp*3.4,TH.acc,'left',.14)}}:null;
@@ -4047,12 +4049,12 @@ var RD=(function(){
     p=p||item();
     var f=FMT[S.fmt],W=Math.round(f.W*scale),H=Math.round(f.H*scale),s=W/f.u,cv=document.createElement('canvas');cv.width=W;cv.height=H;var x=cv.getContext('2d');
     TH=STY[sty()];x.fillStyle=TH.bg;x.fillRect(0,0,W,H);
-    var area=areaFor(p,S.fmt),P=PRESETS[presetOf(p)],slots=slotsFor(p,S.fmt);
+    var area=areaFor(p,S.fmt),P=PRESETS[presetOf(p)],slots=slotsFor(p,S.fmt),gg=gfx(p);
     /* con varias fotos: la primera es la actual y siguen las demás en orden */
     var i0=Math.max(0,photos.indexOf(p)),shots=slots?Promise.all(slots.map(function(rc,i){var q=p.src&&photos.length?(i?photos[(i0+i)%photos.length]:p):null;return q&&q.src?photoCanvas(q,rc,f,scale,raw):null})):Promise.resolve(null);
-    return Promise.all([!slots&&p.src?photoCanvas(p,area,f,scale,raw):Promise.resolve(null),logoImg(),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null,shots]).then(function(r){
+    return Promise.all([!slots&&p.src?photoCanvas(p,area,f,scale,raw):Promise.resolve(null),logoImg(),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null,shots,gg.cut&&p.src&&!slots?cutFor(p,area,f,scale):null]).then(function(r){
       if(r[0]&&!P.ownPhoto){x.imageSmoothingQuality='high';x.drawImage(r[0],area[0]*s,area[1]*s,area[2]*s,area[3]*s)}
-      var g=gfx(p),c={x:x,s:s,fmt:S.fmt,u:f.u,uh:f.H/f.W*f.u,Wpx:W,Hpx:H,sf:Object.assign({},SAFE[S.fmt]),z:sized(SZ[S.fmt]),ke:kOf().e,g:g,sh:g.sombra==null?1:g.sombra,lg:r[1],p:p,area:area,photo:r[0],slots:slots,shots:r[3]||[]};
+      var g=gfx(p),c={x:x,s:s,fmt:S.fmt,u:f.u,uh:f.H/f.W*f.u,Wpx:W,Hpx:H,sf:Object.assign({},SAFE[S.fmt]),z:sized(SZ[S.fmt]),ke:kOf().e,g:g,sh:g.sombra==null?1:g.sombra,lg:r[1],p:p,area:area,photo:r[0],slots:slots,shots:r[3]||[],cut:r[4]||null};
       if(g.bars==='arriba'&&S.fmt!=='historia')c.sf.t=Math.max(c.sf.t,c.z.bars*.5);
       x.textBaseline='alphabetic';PRESETS[presetOf(p)].draw(c);
       return cv;
@@ -4078,6 +4080,32 @@ var RD=(function(){
     return render(1,p).then(function(cv){return new Promise(function(res){cv.toBlob(function(b){
       var a=document.createElement('a'),n=((S.title||'Taber').replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'').trim()||'Taber')+' '+FMT[S.fmt].name.replace(/[^A-Za-z0-9 ]/g,'')+' '+PRESETS[presetOf(p)].name.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'')+' '+((i==null?cur:i)+1)+'.png';
       a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);res()},'image/png')})});
+  }
+
+  /* ---------- Recorte de personas ----------
+     Usa el mismo recorte de Resplandor (RS.personMask, MediaPipe; necesita internet la primera vez).
+     La máscara pasa por el mismo encuadre que la foto (PM.bake en crudo), así cae exacta. Si falla, el diseño sigue sin recorte. */
+  var maskURL={},cutCache={};
+  function cutFor(p,R,f,scale){
+    if(!p||!p.src||!window.RS||!RS.personMask)return Promise.resolve(null);
+    var aw=Math.round(R[2]*f.W/f.u*scale),ah=Math.round(R[3]*f.W/f.u*scale),id=p.src.length+'|'+p.src.slice(-40),k=[id,p.fx,p.fy,p.zoom||1,aw,ah].join('|');
+    if(cutCache[k])return cutCache[k];
+    if(!maskURL[id])maskURL[id]=RS.personMask(p.src).then(function(m){return m.toDataURL('image/png')});
+    var pr=maskURL[id].then(function(u){return PM.bake(u,{fx:p.fx,fy:p.fy,zoom:p.zoom||1,aspect:aw/ah,maxSide:Math.max(aw,ah),raw:true})})
+      .then(function(cv){var c2=document.createElement('canvas');c2.width=aw;c2.height=ah;c2.getContext('2d').drawImage(cv,0,0,aw,ah);return c2})
+      .catch(function(){delete maskURL[id];if(!cutFor.warned){cutFor.warned=true;API.toast('No se pudo recortar a la persona (hace falta internet la primera vez). Va sin recorte.')}return null});
+    cutCache[k]=pr;return pr;
+  }
+  /* dibuja solo a la persona en R, con sombra y, si se pide, una línea de contorno separada (como un recorte de papel) */
+  function personAt(c,R,im,mask,outline){
+    if(!im||!mask)return false;var x=c.x,s=c.s,w=Math.max(1,Math.round(R[2]*s)),hh=Math.max(1,Math.round(R[3]*s));
+    var t=document.createElement('canvas');t.width=w;t.height=hh;var tx=t.getContext('2d');tx.drawImage(mask,0,0,w,hh);
+    if(outline){var o=document.createElement('canvas');o.width=w;o.height=hh;var ox=o.getContext('2d'),r=outline*s,r2=Math.max(0,r-1.8*s),a;
+      for(a=0;a<20;a++)ox.drawImage(t,Math.cos(a/20*6.2832)*r,Math.sin(a/20*6.2832)*r);ox.globalCompositeOperation='source-in';ox.fillStyle=TH.acc;ox.fillRect(0,0,w,hh);
+      ox.globalCompositeOperation='destination-out';for(a=0;a<20;a++)ox.drawImage(t,Math.cos(a/20*6.2832)*r2,Math.sin(a/20*6.2832)*r2);
+      x.drawImage(o,R[0]*s,R[1]*s)}
+    tx.globalCompositeOperation='source-in';tx.drawImage(im,0,0,w,hh);
+    x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=28*s;x.shadowOffsetY=8*s;x.drawImage(t,R[0]*s,R[1]*s);x.restore();return true;
   }
 
   /* ---------- Carruseles ----------
@@ -4111,7 +4139,7 @@ var RD=(function(){
   function carSlots(t,u,uh,sf){
     var wd=u>uh*1.2,m=u*.06;
     if(t==='portada')return [[0,0,u,uh],wd?[u*.52,uh*.1,uh*.8,uh*.8]:[u*.5-u*.34,uh*.12,u*.68,u*.68]];
-    if(t==='foto')return [wd?[u*.3,uh*.08,u*.4,uh*.84]:[u*.12,uh*.07,u*.76,uh*.8]];
+    if(t==='foto')return [car().cut?(wd?[u*.18,uh*.04,u*.64,uh*.96]:[0,uh*.05,u,uh*.95]):(wd?[u*.3,uh*.08,u*.4,uh*.84]:[u*.12,uh*.07,u*.76,uh*.8])];
     if(t==='frase')return [wd?[u*.5,0,u*.5,uh]:[u*.16,uh*.42,u*.84,uh*.58]];
     if(t==='collage'){var g=u*.025,w=wd?(u-2*m-3*g)/4:(u-2*m-g)/2,hh=wd?uh*.7:(uh-2*m-g)/2;
       if(wd)return [0,1,2,3].map(function(i){return [m+i*(w+g),uh*.15+(i%2?uh*.06:-uh*.04),w,hh]});
@@ -4131,9 +4159,9 @@ var RD=(function(){
       var lw=m*.17,g=x.createLinearGradient(0,0,U*s,0);for(var i=0;i<=N;i++){g.addColorStop(i/N,i%2?TH.acc:rgba(G[1],1))}
       /* entra por arriba de la portada y sale por arriba del cierre: nunca pasa sobre sus textos */
       x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(-u*.2*s,uh*.02*s);x.bezierCurveTo(u*.3*s,-uh*.04*s,u*.7*s,uh*.04*s,u*1.02*s,uh*.2*s);
-      for(var j=1;j<N;j++){var x0=j*u,up=j%2===0;
-        if(j===N-1&&N>1){x.bezierCurveTo((x0+u*.15)*s,(up?uh*.1:uh*.5)*s,(x0+u*.3)*s,uh*.2*s,(x0+u*.55)*s,-uh*.4*s);break}
-        x.bezierCurveTo((x0+u*.25)*s,(up?uh*.95:uh*.05)*s,(x0+u*.55)*s,(up?-uh*.05:uh*1.05)*s,(x0+u*1.02)*s,(up?uh*.2:uh*.8)*s)}
+      for(var j=1;j<N;j++){var x0=j*u,hi=j%2===0;
+        if(j===N-1&&N>1){x.bezierCurveTo((x0+u*.15)*s,(hi?uh*.1:uh*.5)*s,(x0+u*.3)*s,uh*.2*s,(x0+u*.55)*s,-uh*.4*s);break}
+        x.bezierCurveTo((x0+u*.25)*s,(hi?uh*.95:uh*.05)*s,(x0+u*.55)*s,(hi?-uh*.05:uh*1.05)*s,(x0+u*1.02)*s,(hi?uh*.2:uh*.8)*s)}
       x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=lw*.6*s;x.strokeStyle=g;x.lineWidth=lw*s;x.stroke();
       x.shadowBlur=0;x.globalAlpha=a*.35;x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=lw*.12*s;x.translate(-lw*.18*s,-lw*.22*s);x.stroke();
     }else if(C.shape==='anillo'){
@@ -4170,11 +4198,12 @@ var RD=(function(){
         monoLine(c,[S.date,S.place].filter(function(t){return t&&t.trim()}).join('  ·  '),c.z.mono*1.05,TH.fg2,'left',tW),gap(16),
         N>1?monoLine(c,'Desliza  →',c.z.mono*.95,TH.acc,'left',tW):null],bottomOf(c),tX,tW);
     }else if(P.t==='foto'){
-      var F=P.rects[0],o=10;x.save();x.strokeStyle=TH.acc;x.lineWidth=1.6*s;x.strokeRect((F[0]-o)*s,(F[1]-o)*s,(F[2]+2*o)*s,(F[3]+2*o)*s);x.restore();
-      shot(c,0,0,24);
+      var F=P.rects[0],o=10;
+      if(!personAt(c,F,P.ims[0],P.cuts[0],14)){x.save();x.strokeStyle=TH.acc;x.lineWidth=1.6*s;x.strokeRect((F[0]-o)*s,(F[1]-o)*s,(F[2]+2*o)*s,(F[3]+2*o)*s);x.restore();shot(c,0,0,24)}
+      else o=-F[3]*.12;
       if(sl.frase&&sl.frase.trim())monoLine(c,sl.frase,c.z.mono*1.05,TH.fg,'center',W).draw(F[1]+F[3]+o+14,c.sf.l,W);
     }else if(P.t==='frase'){
-      var F2=P.rects[0];shot(c,0,0,0);fadeTo(c,F2,C.fraseBg==='dark'?TH.bg:TH.acc,wd?'left':'top');
+      var F2=P.rects[0];if(!personAt(c,F2,P.ims[0],P.cuts[0],0)){shot(c,0,0,0);fadeTo(c,F2,C.fraseBg==='dark'?TH.bg:TH.acc,wd?'left':'top')}
       var tw=wd?u*.42:u*.82,px=c.z.big*(wd?1.35:1.6),text=TH.upper?up(sl.frase||''):(sl.frase||''),tk=tokens(text.replace(/\//g,' ')),lines,sp,lh;
       var y0=c.sf.t+(c.fmt==='historia'?20:uh*.06),room=(wd?uh-c.sf.b-c.z.mono*4:F2[1]+F2[3]*.2)-y0-c.z.mono*3;
       /* la frase crece todo lo posible sin tapar la foto */
@@ -4202,7 +4231,8 @@ var RD=(function(){
   function renderCar(scale,raw){
     var f=FMT[S.fmt],plan=carPlan(),N=plan.length,W=Math.round(f.W*scale),H=Math.round(f.H*scale),s=W/f.u,cv=document.createElement('canvas');cv.width=W*N;cv.height=H;var x=cv.getContext('2d');
     TH=STY[sty()];x.fillStyle=TH.bg;x.fillRect(0,0,cv.width,cv.height);
-    var jobs=[];plan.forEach(function(P){P.ims=[];P.rects.forEach(function(R,k){var q=P.ph[k];jobs.push(q&&q.src?photoCanvas(q,R,f,scale,raw).then(function(im){P.ims[k]=im}):null)})});
+    var jobs=[],CUT=car().cut;plan.forEach(function(P){P.ims=[];P.cuts=[];P.rects.forEach(function(R,k){var q=P.ph[k];jobs.push(q&&q.src?photoCanvas(q,R,f,scale,raw).then(function(im){P.ims[k]=im}):null);
+      if(CUT&&q&&q.src&&(P.t==='foto'||P.t==='frase'))jobs.push(cutFor(q,R,f,scale).then(function(m){P.cuts[k]=m}))})});
     return Promise.all(jobs.concat([logoImg().then(function(l){plan.lg=l}),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null])).then(function(){
       x.textBaseline='alphabetic';
       function each(fn){plan.forEach(function(P,i){x.save();x.translate(i*W,0);x.beginPath();x.rect(0,0,W,H);x.clip();fn(slideCtx(x,s,f,plan.lg),P,i);x.restore()})}
@@ -4240,6 +4270,8 @@ var RD=(function(){
     out.push(h('div',{class:'u-field'},h('label',{for:'rd-forma'},'Fuerza de la forma',fo),h('input',{type:'range',class:'u-rng',id:'rd-forma',min:0,max:1,step:.05,value:C.forma==null?.9:C.forma,oninput:function(e){C.forma=+e.target.value;fo.textContent=Math.round(e.target.value*100)+'%';save();later(200)}})));
     var fb=h('select',{class:'u-sel',id:'rd-fbg',onchange:function(e){C.fraseBg=e.target.value;save();later(0)}},h('option',{value:'acc'},'Color del lenguaje'),h('option',{value:'dark'},'Oscuro'));fb.value=C.fraseBg||'acc';
     out.push(h('div',{class:'u-field'},h('label',{for:'rd-fbg'},'Fondo de las frases'),fb));
+    out.push(h('label',{class:'u-chk',for:'rd-cut'},h('input',{type:'checkbox',id:'rd-cut',checked:!!C.cut,onchange:function(e){C.cut=e.target.checked;save();if(C.cut)API.toast('Recortando personas… la primera vez baja un modelo pequeño y necesita internet.');later(0)}}),'Recortar personas del fondo'));
+    out.push(h('p',{class:'u-help'},'En los slides de foto y de frase: la persona queda sola sobre el fondo, con contorno, y la forma pasa detrás. Sale mejor con fotos de una persona clara.'));
     out.push(h('label',{class:'u-chk',for:'rd-nums'},h('input',{type:'checkbox',id:'rd-nums',checked:C.nums!==false,onchange:function(e){C.nums=e.target.checked;save();later(0)}}),'Número en cada slide (1 / 7)'));
     out.push(h('h2',{class:'u-h'},'Slides'));
     var list=h('ol',{class:'rd-slides'});
@@ -4303,7 +4335,7 @@ var RD=(function(){
     var out=h('output',{},Math.round((g.sombra||0)*100)+'%');
     return [h('h2',{class:'u-h'},'Gráficos de la marca'),
       h('div',{class:'u-field'},h('label',{for:'rd-bars'},sty()==='permanecemos'?'Franjas verdes':sty()==='vidrio'?'Brillo y destellos':'Luz y prisma'),barsSel),
-      chk('sym',sty()==='permanecemos'?'Símbolo de Permanecemos':sty()==='vidrio'?'Rombo junto al título':'Destello junto al título'),chk('logo','Logo de la iglesia'),chk('ref','Referencia arriba a la derecha'),
+      chk('sym',sty()==='permanecemos'?'Símbolo de Permanecemos':sty()==='vidrio'?'Rombo junto al título':'Destello junto al título'),chk('logo','Logo de la iglesia'),chk('ref','Referencia arriba a la derecha'),presetOf(item())==='fantasma'?chk('cut','Recortar a la persona (letras gigantes detrás)'):null,
       h('div',{class:'u-field'},h('label',{for:'rd-sombra'},'Sombra para leer el texto',out),h('input',{type:'range',class:'u-rng',id:'rd-sombra',min:0,max:1,step:.01,value:g.sombra||0,oninput:function(e){out.textContent=Math.round(e.target.value*100)+'%';setG('sombra',+e.target.value)}})),
       h('p',{class:'u-help'},photos.length>1?'Esto cambia solo en la foto que estás viendo.':'Cada diseño trae sus propios valores; aquí los ajustas.')];
   }
