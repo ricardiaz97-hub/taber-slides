@@ -164,7 +164,7 @@ var RS=(function(){
           else{sx.save();sx.globalCompositeOperation='destination-in';
             ellipse(sx,fx,fy,.34*W,.42*H,[[0,'rgba(0,0,0,1)'],[.45,'rgba(0,0,0,1)'],[1,'rgba(0,0,0,0)']],W,H);sx.restore()}
           if(!hasBlur){/* sin desenfoque: la foto completa */ x.drawImage(G,0,0)}
-          x.drawImage(S,0,0);
+          if(M&&opts.mode&&opts.mode!=='normal'){x.save();x.globalCompositeOperation=opts.mode;x.drawImage(S,0,0);x.restore()}else x.drawImage(S,0,0);
           if(dk>.02&&M){ /* con recorte: oscurecer solo el fondo ya está hecho por el frío; aquí un toque */ }
           /* 4) calidez suave sobre la persona, luz de borde y viñeta fría */
           x.save();x.globalCompositeOperation='soft-light';
@@ -222,9 +222,23 @@ var RS=(function(){
     return p;
   }
 
+  /* Ajustar máscara (la usan Anuncios, Una imagen y Carrusel):
+     grow = expandir (+) o encoger (−) el borde, feather = suavizar el borde, mix = cuánto se nota el recorte (0..1).
+     Las medidas van en píxeles de una foto de 1000 px, así se ve igual en cualquier tamaño. */
+  function adjustMask(m,o){
+    o=o||{};var g=+o.grow||0,fe=+o.feather||0,mx=o.mix==null?1:+o.mix;if(!m||(!g&&!fe&&mx>=1))return m;
+    var W=m.width,H=m.height,k=Math.max(W,H)/1000,c=mk(W,H),x=c.getContext('2d'),r=Math.abs(g)*k,n=16,i;
+    if(g>0){for(i=0;i<n;i++)x.drawImage(m,Math.cos(i/n*6.2832)*r,Math.sin(i/n*6.2832)*r);x.drawImage(m,0,0)}
+    else{x.drawImage(m,0,0);if(g<0){x.globalCompositeOperation='destination-in';for(i=0;i<n;i++)x.drawImage(m,Math.cos(i/n*6.2832)*r,Math.sin(i/n*6.2832)*r);x.globalCompositeOperation='source-over'}}
+    if(fe>0)c=blurTo(c,fe*k,false);
+    if(mx<1){var c2=mk(W,H),x2=c2.getContext('2d');x2.globalAlpha=Math.max(0,mx);x2.drawImage(c,0,0);c=c2}
+    return c;
+  }
+  function mkKey(o){return o?[o.grow||0,o.feather||0,o.mix==null?1:o.mix,o.mode||'normal'].join(','):''}
+
   /* ---------- cola de trabajo y caché ---------- */
   function keyOf(src,look,o){
-    return idOf(src)+'|'+[look.strength,look.light,look.blur,look.bloom,look.ca,look.grain].map(r2).join(',')+'|'+r2(o.fx)+','+r2(o.fy)+'|'+(o.cut?1:0)+'|'+o.aspectName;
+    return idOf(src)+'|'+[look.strength,look.light,look.blur,look.bloom,look.ca,look.grain].map(r2).join(',')+'|'+r2(o.fx)+','+r2(o.fy)+'|'+(o.cut?1:0)+mkKey(o.mk)+'|'+o.aspectName;
   }
   function remember(k,v){cache[k]=v;lastBy[k.split('|')[0]]=v;order.push(k);while(order.length>MAXC){delete cache[order.shift()]}}
   function notify(){listeners.forEach(function(f){try{f({pending:pending,total:total})}catch(e){}})}
@@ -242,7 +256,7 @@ var RS=(function(){
       queue.push(function(){
         var cutP=o.cut?personMask(src).catch(function(){return null}):Promise.resolve(null);
         return cutP.then(function(m){
-          return bake(src,{look:look,fx:o.fx,fy:o.fy,aspect:o.aspect,mask:m,maxSide:o.maxSide}).then(function(u){remember(k,u);if(o.cut&&!m)RS.cutFailed=true})
+          return bake(src,{look:look,fx:o.fx,fy:o.fy,aspect:o.aspect,mask:adjustMask(m,o.mk),mode:o.mk&&o.mk.mode,maxSide:o.maxSide}).then(function(u){remember(k,u);if(o.cut&&!m)RS.cutFailed=true})
         }).catch(function(){remember(k,src)}).then(function(){delete inflight[k]});
       });
       pump();
@@ -252,6 +266,6 @@ var RS=(function(){
   /* Espera a que estén listas todas las fotos que se pidieron. */
   function whenIdle(){return new Promise(function(res){if(!pending){res();return}var f=function(st){if(!st.pending){listeners.splice(listeners.indexOf(f),1);res()}};listeners.push(f)})}
 
-  return {LOOK0:LOOK0,lookOf:lookOf,get:get,whenIdle:whenIdle,bake:bake,pending:function(){return pending},lastFor:function(src){return lastBy[idOf(src)]||null},onProgress:function(f){listeners.push(f)},personMask:personMask,cutFailed:false,
+  return {LOOK0:LOOK0,lookOf:lookOf,get:get,whenIdle:whenIdle,bake:bake,pending:function(){return pending},lastFor:function(src){return lastBy[idOf(src)]||null},onProgress:function(f){listeners.push(f)},personMask:personMask,adjustMask:adjustMask,cutFailed:false,
           isReady:function(src,look,o){return !!cache[keyOf(src,look,o)]},keyOf:keyOf,idOf:idOf};
 })();

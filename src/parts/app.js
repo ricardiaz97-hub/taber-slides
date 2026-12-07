@@ -323,7 +323,7 @@ function rsView(s){
   if(P.theme==='permanecemos')return pmView(s);
   if(P.theme!=='resplandor'||!s.d||s.d.rs!==true)return s;
   var k=PHOTO_FIELD[s.type],src=k&&s.d[k];if(!src)return s;
-  var look=RS.lookOf(P),o={fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,cut:!!s.d.cut,aspect:k==='bg'?16/9:0,aspectName:k==='bg'?'w':'o',maxSide:1280};
+  var look=RS.lookOf(P),o={fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,cut:!!s.d.cut,mk:s.d.cut?s.d.mk:null,aspect:k==='bg'?16/9:0,aspectName:k==='bg'?'w':'o',maxSide:1280};
   var u=RS.get(src,look,o)||RS.lastFor(src);
   if(!u)return s;
   var d=Object.assign({},s.d);d[k]=u;return Object.assign({},s,{d:d});
@@ -614,6 +614,7 @@ function rsPhotoSec(s){
     nodes.push(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Dónde enfocar'),box,h('p',{class:'u-help'},'Toca a la persona principal: ahí queda nítido y alrededor se desenfoca y se llena de luz.')));
     nodes.push(h('label',{class:'u-chk',for:'rs-cut-'+s.id},h('input',{type:'checkbox',id:'rs-cut-'+s.id,checked:!!s.d.cut,onchange:function(e){s.d.cut=e.target.checked;scheduleSave();renderPreview(false);if(s.d.cut)toast('Recortando personas… la primera vez baja un modelo pequeño y necesita internet.')}}),'Recortar personas del fondo (en prueba)'));
     nodes.push(h('p',{class:'u-help'},'Separa a las personas del fondo para un desenfoque más real. Si no se logra, se usa el desenfoque normal.'));
+    if(s.d.cut){s.d.mk=s.d.mk||{};var mkT=0;maskControls(s.d.mk,function(slow,redraw){scheduleSave();clearTimeout(mkT);mkT=setTimeout(function(){renderPreview(false)},slow?350:0);if(redraw)renderAll(false)},'mk-'+s.id).forEach(function(n){nodes.push(n)})}
   }
   return sec('Efecto Resplandor',nodes);
 }
@@ -647,6 +648,25 @@ function pmPhotoSec(s){
     nodes.push(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Encuadre'),box,h('p',{class:'u-help'},'Toca la cara de la persona principal: la foto se recorta alrededor de ese punto.')));
   }
   return sec('Foto Permanecemos',nodes);
+}
+/* Ajustar y mezclar la máscara del recorte de personas. Es el mismo panel en Anuncios, Una imagen y Carrusel.
+   mk = {grow, feather, mix, mode}; done() se llama en cada cambio. */
+var MASK_MODES=[['normal','Normal'],['screen','Pantalla (más luz)'],['overlay','Superponer'],['soft-light','Luz suave'],['multiply','Multiplicar (más oscuro)'],['luminosity','Solo luz (toma el color del fondo)']];
+function maskControls(mk,done,idp){
+  idp=idp||'mk';
+  function rng(key,label,min,max,step,def,fmt,help){
+    var v=mk[key]==null?def:mk[key],out=h('output',{},fmt(v));
+    return h('div',{class:'u-field'},h('label',{for:idp+'-'+key},label,' ',out),
+      h('input',{type:'range',class:'u-rng',id:idp+'-'+key,min:min,max:max,step:step,value:v,oninput:function(e){mk[key]=+e.target.value;out.textContent=fmt(mk[key]);done(true)}}),help?h('p',{class:'u-help'},help):null);
+  }
+  var mode=h('select',{class:'u-sel',id:idp+'-mode',onchange:function(e){mk.mode=e.target.value;done(false)}},MASK_MODES.map(function(m){return h('option',{value:m[0]},m[1])}));mode.value=mk.mode||'normal';
+  return [h('h4',{class:'u-lab'},'Ajustar máscara'),
+    rng('grow','Borde: encoger ← → expandir',-10,10,.5,0,function(v){return (v>0?'+':'')+v},'Si se come el pelo o los hombros, expande. Si se ve un halo del fondo, encoge.'),
+    rng('feather','Suavizar el borde',0,20,.5,0,function(v){return v+''}),
+    h('h4',{class:'u-lab'},'Mezclar máscara'),
+    rng('mix','Fuerza del recorte',0,1,.05,1,function(v){return Math.round(v*100)+'%'},'Al bajarla, la persona se funde con el fondo.'),
+    h('div',{class:'u-field'},h('label',{for:idp+'-mode'},'Modo de mezcla'),mode),
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){delete mk.grow;delete mk.feather;delete mk.mix;delete mk.mode;done(false,true)}},'Máscara como venía')];
 }
 function sec(title,nodes){return h('div',{class:'u-sec'},h('h3',{class:'u-h'},title),nodes)}
 /* Control de tamaño (60 % a 200 %). obj[key] guarda el multiplicador. */
@@ -1116,7 +1136,7 @@ function openWA(){
 
 /* ===== Puente con Taber Screens (screens.js) ===== */
 window.TS_API={
-  createRuntime:createRuntime,h:h,E:E,R:R,dlg:dlg,ask:ask,toast:function(m){toast(m)},
+  createRuntime:createRuntime,h:h,maskControls:maskControls,E:E,R:R,dlg:dlg,ask:ask,toast:function(m){toast(m)},
   defaultLogo:DEFAULT_LOGO,
   logo:function(){return P&&P.logo||null},
   name:function(){return P?P.name:''},

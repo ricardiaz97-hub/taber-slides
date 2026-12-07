@@ -108,3 +108,10 @@
 .rd-slh>b{font:700 13px/1 var(--ui-display);color:var(--ui-acc-hi);text-align:center}
 .rd-slh .u-btn{min-width:32px;justify-content:center;padding-inline:0}
 .rd-sl .u-help{margin:0}
+.rd-sl.on{outline:2px solid var(--ui-acc-hi);outline-offset:2px}
+.rd-sld{margin-top:6px}
+.rd-sld>summary{cursor:pointer;font:600 12px/1.4 var(--ui-body,inherit);color:var(--ui-fg2,inherit);padding:4px 0}
+.rd-slp{display:grid;grid-template-columns:36px 1fr auto;gap:6px;align-items:center;margin:6px 0}
+.rd-slp img{width:36px;height:36px;object-fit:cover;border-radius:4px;grid-row:span 2}
+.rd-slp .rd-slz{grid-column:2/4;display:flex;gap:6px;align-items:center;font-size:12px}
+.rd-slp .rd-slz input{flex:1}
