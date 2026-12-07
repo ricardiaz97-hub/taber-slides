@@ -112,6 +112,10 @@
 .rd-sld{margin-top:6px}
 .rd-sld>summary{cursor:pointer;font:600 12px/1.4 var(--ui-body,inherit);color:var(--ui-fg2,inherit);padding:4px 0}
 .rd-slp{display:grid;grid-template-columns:36px 1fr auto;gap:6px;align-items:center;margin:6px 0}
-.rd-slp img{width:36px;height:36px;object-fit:cover;border-radius:4px;grid-row:span 2}
+.rd-slp img{width:36px;height:36px;object-fit:cover;border-radius:4px;grid-row:span 3}
 .rd-slp .rd-slz{grid-column:2/4;display:flex;gap:6px;align-items:center;font-size:12px}
 .rd-slp .rd-slz input{flex:1}
+.rd-slnav{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-bottom:8px}
+.rd-slnav b{font:700 12px/1 var(--ui-display);letter-spacing:.1em;text-transform:uppercase;text-align:center;padding:0 4px}
+.rd-slf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.rd-slf .u-help{margin:0}
