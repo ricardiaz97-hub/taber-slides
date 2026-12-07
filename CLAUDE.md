@@ -6,3 +6,4 @@ Antes de trabajar en este repositorio, lee `HANDOFF.md`: estado de Taber Slides 
 - El servidor (`servidor/taber-screens.js`) tiene que seguir funcionando en Node 12 (Windows 7 de la iglesia): nada de `?.`, `??` ni dependencias.
 - Nunca subir Biblias, `canciones-arpa.json` ni `biblioteca.json`: el repo es público.
 - Publicar en `main` actualiza la página y, solo, el programa de la iglesia.
+- Ricardo quiere todo directo en `main`, siempre: nada de ramas aparte ni preguntar antes de publicar. Si algo sale mal, se corrige después.
