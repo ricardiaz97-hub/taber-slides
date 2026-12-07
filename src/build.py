@@ -8,7 +8,7 @@ def b64(p): return base64.b64encode(pathlib.Path(p).read_bytes()).decode()
 
 def font_css():
     out=''
-    for fam,name,ws in [('Chakra Petch','chakra-petch',[500,600,700]),('Archivo','archivo',[400,500,600,700,800]),('Noto Serif Display','noto-serif-display',[400]),('Unbounded','unbounded',[700,900]),('Space Grotesk','space-grotesk',[400,500,700]),('JetBrains Mono','jetbrains-mono',[400,500])]:
+    for fam,name,ws in [('Chakra Petch','chakra-petch',[500,600,700]),('Archivo','archivo',[400,500,600,700,800]),('Noto Serif Display','noto-serif-display',[400]),('Unbounded','unbounded',[700,900]),('Space Grotesk','space-grotesk',[400,500,700]),('JetBrains Mono','jetbrains-mono',[400,500]),('Montserrat','montserrat',[300,400,500,600,700,800])]:
         for w in ws:
             out+=f"@font-face{{font-family:'{fam}';font-style:normal;font-weight:{w};font-display:swap;src:url(data:font/woff2;base64,{b64(fonts/name/'files'/f'{name}-latin-{w}-normal.woff2')}) format('woff2')}}\n"
     out+=f"@font-face{{font-family:'Instrument Serif';font-style:italic;font-weight:400;font-display:swap;src:url(data:font/woff2;base64,{b64(fonts/'instrument-serif'/'files'/'instrument-serif-latin-400-italic.woff2')}) format('woff2')}}\n"
@@ -44,6 +44,8 @@ def scope(css,prefix='.deck '):
 
 logo='data:image/png;base64,'+b64(P/'logo-default.png')
 js='\n'.join((P/f).read_text(encoding='utf-8') for f in ['resplandor.js','permanecemos.js','app.js','screens-out.js','screens.js','redes.js']).replace('%%LOGO%%',logo)
+for k,f in [('FJ_50_W','fj-50-w'),('FJ_50_N','fj-50-n'),('FJ_50_B','fj-50-b')]:
+    js=js.replace('%%'+k+'%%','data:image/png;base64,'+b64(P/(f+'.png')))
 def tz(css):
     """Tamaño de texto editable: cada font-size de los temas se multiplica por --tz (texto) o --tzs (texto pequeño, 30px o menos)."""
     def rep(m):
@@ -53,7 +55,7 @@ def tz(css):
         k='--tzs' if small and float(small.group(1))<=30 else '--tz'
         return 'font-size:calc(('+v+')*var('+k+',1))'
     return re.sub(r'font-size:([^;}]+)',rep,css)
-theme=scope(tz((P/'theme-vidrio.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-resplandor.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-permanecemos.css').read_text(encoding='utf-8')))
+theme=scope(tz((P/'theme-vidrio.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-resplandor.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-permanecemos.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-firmes.css').read_text(encoding='utf-8')))
 ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')+'\n'+(P/'redes.css').read_text(encoding='utf-8')
 body=(P/'body.html').read_text(encoding='utf-8')
 fonts_css=font_css()

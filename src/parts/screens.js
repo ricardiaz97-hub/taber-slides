@@ -411,7 +411,7 @@ function build(){
   var brand=$('.u-brand');brand.parentNode.insertBefore(seg,brand.nextSibling);
   /* Lenguaje de diseño: siempre visible, vale para Anuncios, Redes y Pantallas */
   el.theme=h('select',{class:'u-sel ts-themesel',id:'tsTheme','aria-label':'Lenguaje de diseño',onchange:function(e){TS_syncTheme(e.target.value,'barra')}},
-    h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'));
+    h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'),h('option',{value:'firmes'},'Firmes en Jesús'));
   el.theme.value=API.theme();
   seg.parentNode.insertBefore(h('label',{class:'ts-themebox',for:'tsTheme'},h('span',{},'Diseño'),el.theme),seg.nextSibling);
   var homeBtn=h('button',{class:'u-btn sm th-homebtn',type:'button','aria-label':'Volver al menú de inicio',onclick:function(){openHome()}},'Inicio');
@@ -706,7 +706,7 @@ function fitDeckThumbs(root){
 window.addEventListener('resize',function(){if(el.mid)fitDeckThumbs(el.mid)});
 
 window.TS_syncTheme=function(t,from){
-  if(['vidrio','resplandor','permanecemos'].indexOf(t)<0)return;
+  if(['vidrio','resplandor','permanecemos','firmes'].indexOf(t)<0)return;
   if(from!=='anuncios')API.setTheme(t);
   if(from!=='redes'&&window.RD&&RD.setStyle)RD.setStyle(t);
   if(el.theme)el.theme.value=t;

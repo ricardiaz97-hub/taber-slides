@@ -303,7 +303,7 @@ function migrate(p){
   if(out.skipExpired!==false)out.skipExpired=true;
   if(!out.slides.length)out.slides=blank().slides;
   if(!ACC[out.accent])out.accent='naranja';
-  if(out.theme!=='resplandor'&&out.theme!=='permanecemos')out.theme='vidrio';
+  if(['resplandor','permanecemos','firmes'].indexOf(out.theme)<0)out.theme='vidrio';
   return out;
 }
 function load(){
@@ -581,7 +581,7 @@ function accentPicker(cur_,onPick,allowInherit){
   return wrap;
 }
 function themeSel(){
-  var sel=h('select',{class:'u-sel',id:'p-theme',onchange:function(e){P.theme=e.target.value;scheduleSave();renderAll(false);if(window.TS_syncTheme)TS_syncTheme(P.theme,'anuncios')}},h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'));
+  var sel=h('select',{class:'u-sel',id:'p-theme',onchange:function(e){P.theme=e.target.value;scheduleSave();renderAll(false);if(window.TS_syncTheme)TS_syncTheme(P.theme,'anuncios')}},h('option',{value:'vidrio'},'Vidrio estelar'),h('option',{value:'resplandor'},'Resplandor'),h('option',{value:'permanecemos'},'Permanecemos'),h('option',{value:'firmes'},'Firmes en Jesús'));
   sel.value=P.theme||'vidrio';return sel;
 }
 var rsT=0;
@@ -715,7 +715,7 @@ function renderPanel(){
   }else{
     var gctx={idp:'p',soft:softUpdate,hard:function(){scheduleSave();renderAll(false)}};
     body.appendChild(sec('Estilo',[
-      h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y el Destello.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
+      h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y el Destello.':P.theme==='firmes'?'Firmes en Jesús (50 años, 2027): azul marino y azul eléctrico, Montserrat del manual de Taber y el logo de los 50 años. Las fotos van sin filtro.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
       h('div',{class:'u-field'},h('span',{class:'u-lab'},'Color principal'),accentPicker(P.accent,function(a){P.accent=a;scheduleSave();renderAll(false)},false),h('p',{class:'u-help'},'Cada diapositiva puede cambiarlo en su propio panel.'))]));
     body.appendChild(sec('Tamaño del texto',[
       sizeSlider('p-tz','Texto de todas las diapositivas',P,'tz',1,null),
