@@ -119,3 +119,5 @@
 .rd-slnav b{font:700 12px/1 var(--ui-display);letter-spacing:.1em;text-transform:uppercase;text-align:center;padding:0 4px}
 .rd-slf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
 .rd-slf .u-help{margin:0}
+.rd-ico-bento{background-color:#030B07;background-image:linear-gradient(#2F6B4F,#2F6B4F),linear-gradient(#0E9A52,#0E9A52),linear-gradient(#F4F8EE,#F4F8EE),linear-gradient(#16332A,#16332A),linear-gradient(#16332A,#16332A);background-size:16px 14px,6px 6px,24px 10px,10px 10px,12px 10px;background-position:3px 4px,21px 4px,3px 20px,3px 32px,15px 32px}
+.rd-ico-boleto{background-image:linear-gradient(#2F6B4F,#2F6B4F),linear-gradient(#F4F8EE,#F4F8EE),repeating-linear-gradient(90deg,#030B07 0 1px,transparent 1px 3px);background-size:22px 16px,22px 18px,16px 4px;background-position:4px 4px,4px 21px,7px 34px}
