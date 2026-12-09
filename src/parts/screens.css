@@ -164,7 +164,8 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-card .glow{color:var(--acc2);text-shadow:0 0 24px rgba(255,150,60,.8)}
 .ts-lines{display:flex;flex-direction:column;gap:.12em;font-weight:800;line-height:1.08;letter-spacing:-.01em;text-wrap:balance;
   text-shadow:0 4px 30px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.5)}
-.ts-lines .ln{display:block;opacity:0;transform:translateY(var(--dist));filter:blur(6px)}
+.ts-lines .ln{display:block}
+/* La letra NO empieza invisible: el estado de entrada lo pone la animación (fill both). Si Windows tiene las animaciones apagadas, la letra igual se ve. */
 .ts-card.in .ln{animation:tsRise var(--dur) cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * var(--stg))}
 /* (sin respiración continua: los televisores parpadeaban) */
 .ts-card.lv5 .ts-lines,.ts-card.lv6 .ts-lines{text-shadow:0 0 40px rgba(255,140,50,.35),0 4px 30px rgba(0,0,0,.55)}

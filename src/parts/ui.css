@@ -137,7 +137,7 @@ h4.u-lab{margin:10px 0 4px}
   .u-actions{margin-left:0}
 }
 @media (max-width:560px){.u-row2{grid-template-columns:1fr}.u-btn{padding:10px 12px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;transition-delay:0s!important;animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
 /* ===== Vencimientos, WhatsApp, borrar ===== */
 .u-list .u-btn{width:100%}
