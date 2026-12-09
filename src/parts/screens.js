@@ -420,6 +420,12 @@ function build(){
   $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
   ['bExport','bPresent'].forEach(function(id){var b=document.getElementById(id);if(b)b.hidden=true});
   document.body.classList.add('cv','u50');
+  /* modo claro u oscuro de la interfaz (se guarda en este navegador) */
+  var dkOn=false;try{dkOn=localStorage.getItem('taber-ui-oscuro')==='1'}catch(e){}
+  function drawDk(){document.body.classList.toggle('u50d',dkOn);el.dkBtn.setAttribute('aria-pressed',dkOn?'true':'false');el.dkBtn.title=dkOn?'Cambiar a modo claro':'Cambiar a modo oscuro';
+    el.dkBtn.innerHTML=(dkOn?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>Claro':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>Oscuro')}
+  el.dkBtn=h('button',{class:'u-btn u-modebtn',type:'button',onclick:function(){dkOn=!dkOn;try{localStorage.setItem('taber-ui-oscuro',dkOn?'1':'0')}catch(e){}drawDk()}});
+  $('.u-actions').insertBefore(el.dkBtn,$('.u-actions').firstChild);drawDk();
   buildSide();drawLib();drawCards();
   document.addEventListener('keydown',keys);
 }
@@ -427,7 +433,7 @@ function setMode(m){
   var on=m==='pantallas',rd=m==='redes';
   [].forEach.call(document.querySelectorAll('.ts-seg button'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-m')===m?'true':'false')});
   $('.u-cols').hidden=on||rd;$('#tsConsole').hidden=!on;$('#pname').hidden=on||rd;
-  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=(b.id==='bExport'||b.id==='bPresent')?true:b===el.guideBtn?rd:(on||rd)});
+  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=(b.id==='bExport'||b.id==='bPresent')?true:b===el.dkBtn?false:b===el.guideBtn?rd:(on||rd)});
   if(window.RD)RD.show(rd);
   $('.u-brand small').textContent=on?'Pantallas y prédica':rd?'Historias, posts y portadas':'Creador de diapositivas';
   document.body.classList.toggle('ts-mode',on);document.body.classList.toggle('rd-mode',rd);
