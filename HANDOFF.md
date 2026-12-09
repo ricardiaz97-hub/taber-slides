@@ -8,7 +8,7 @@ Una sola app, `index.html`, con tres modos en la barra de arriba:
 
 - **Anuncios**: el editor de diapositivas de siempre, que se arman desde WhatsApp.
 - **Redes**: historias, posts y portadas en canvas (`src/parts/redes.js`).
-- **Pantallas** (Taber Screens): la parte de Multimedia y Prédica de Arpa, para usar las pantallas sin la computadora de alabanza. Tiene letras por secciones con intensidad del 1 al 6, Biblia, prédica, anuncios, fondos animados, descanso, negro y salida para OBS.
+- **Pantallas** (Taber Screens; a la izquierda, botones verticales «¿Qué vas a proyectar?»: Canciones, Biblia, Diapositivas (la prédica), Anuncios y Medios, en `LIBTABS`): la parte de Multimedia y Prédica de Arpa, para usar las pantallas sin la computadora de alabanza. Tiene letras por secciones con intensidad del 1 al 6, Biblia, prédica, anuncios, fondos animados, descanso, negro y salida para OBS.
 
 Al abrir sale un menú de inicio (Anuncios · Redes · Conectar a pantallas). «Conectar a pantallas» abre la guía directo en «¿por IP o por cable?».
 

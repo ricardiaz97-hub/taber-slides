@@ -284,3 +284,23 @@ body.u50.u50d .rd-selbar,body.u50.u50d .rd-pick{box-shadow:0 0 0 1px var(--ui-li
 
 /* botón de modo claro / oscuro */
 .u-modebtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* --- Columna izquierda: botones verticales «¿Qué vas a proyectar?» --- */
+.ts-navq{margin:14px 14px 8px;font-weight:700;font-size:13px;color:var(--ui-muted,#aaa)}
+.ts-nav{display:flex;flex-direction:column;gap:6px;margin:0 10px 6px}
+.ts-navb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--ui-line,#333);background:var(--ui-panel,#111);color:var(--ui-fg,#fff);cursor:pointer;font:inherit;transition:background .15s,border-color .15s}
+.ts-navb:hover{border-color:var(--ui-acc,#f80);background:var(--ui-panel-hi,#1a1a1a)}
+.ts-navb[aria-selected="true"]{background:var(--ui-acc,#f80);border-color:var(--ui-acc,#f80);color:#fff}
+.ts-navi{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ui-panel-hi,#222);color:var(--ui-acc,#f80)}
+.ts-navi svg{width:20px;height:20px}
+.ts-navb[aria-selected="true"] .ts-navi{background:rgba(255,255,255,.18);color:#fff}
+.ts-navt{display:flex;flex-direction:column;min-width:0}
+.ts-navt b{font-size:16px;font-weight:800;line-height:1.15}
+.ts-navt small{font-size:12.5px;line-height:1.25;opacity:.75;margin-top:2px}
+.ts-navb[aria-selected="true"] .ts-navt small{opacity:.9}
+body.u50 .ts-navb{border-color:var(--ui-line);background:var(--n-card)}
+body.u50 .ts-navb:hover{border-color:var(--n-ring);background:var(--n-soft2)}
+body.u50 .ts-navb[aria-selected="true"]{background:var(--n-blue);border-color:var(--n-blue);color:#fff}
+body.u50 .ts-navi{background:var(--n-soft);color:var(--n-blue)}
+body.u50 .ts-navb[aria-selected="true"] .ts-navi{background:rgba(255,255,255,.2);color:#fff}
+body.u50.u50d .ts-navi{background:rgba(255,255,255,.1);color:#fff}

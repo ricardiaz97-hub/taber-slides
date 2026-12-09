@@ -547,10 +547,18 @@ function drawConn(){
 }
 
 /* ---------- Columna izquierda: biblioteca ---------- */
-var LIBTABS=[['canciones','Canciones'],['biblia','Biblia'],['predica','Prédica'],['anuncios','Anuncios'],['media','Videos']];
+/* Botones verticales grandes: cada uno dice qué se proyecta desde ahí */
+var LIBTABS=[
+  ['canciones','Canciones','Letras por sección','<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
+  ['biblia','Biblia','Busca un pasaje','<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M12 7v6M9 10h6"/>'],
+  ['predica','Diapositivas','Prédica: puntos y versos','<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'],
+  ['anuncios','Anuncios','Los que armaste en Anuncios','<path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M16 9a3 3 0 0 1 0 6M19 6a7 7 0 0 1 0 12"/>'],
+  ['media','Medios','Imágenes y videos','<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 8"/>']
+];
 function drawLib(){
   var L=el.lib;L.innerHTML='';
-  L.appendChild(h('div',{class:'u-tabs ts-tabs',role:'tablist'},LIBTABS.map(function(t){return h('button',{class:'u-tab',role:'tab',type:'button','aria-selected':C.tab===t[0]?'true':'false',onclick:function(){C.tab=t[0];drawLib();if(t[0]==='anuncios'){if(deckNames.length)openDeck();else refreshDeck()}if(t[0]==='media')openMedia()}},t[1])})));
+  L.appendChild(h('p',{class:'ts-navq'},'¿Qué vas a proyectar?'));
+  L.appendChild(h('div',{class:'ts-nav',role:'tablist'},LIBTABS.map(function(t){var ic=h('span',{class:'ts-navi','aria-hidden':'true'});ic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+t[3]+'</svg>';return h('button',{class:'ts-navb',role:'tab',type:'button','aria-selected':C.tab===t[0]?'true':'false',onclick:function(){C.tab=t[0];drawLib();if(t[0]==='anuncios'){if(deckNames.length)openDeck();else refreshDeck()}if(t[0]==='media')openMedia()}},ic,h('span',{class:'ts-navt'},h('b',{},t[1]),h('small',{},t[2])))})));
   var body=h('div',{class:'ts-libbody'});L.appendChild(body);
   ({canciones:libSongs,biblia:libBible,predica:libSermon,anuncios:libDeck,media:libMedia})[C.tab](body);
 }
