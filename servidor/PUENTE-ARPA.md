@@ -1,0 +1,68 @@
+# Puente Arpa ↔ Taber Screens
+
+Arpa (la compu de Ricardo, conectada a la consola de audio) y Taber Screens (la compu de la iglesia) se hablan por la red Wi‑Fi, con HTTP normal. No hace falta instalar nada.
+
+- **Dirección de Taber**: la que sale en la ventana negra de Taber Screens, por ejemplo `http://192.168.1.50:7777`.
+- **Cliente listo**: `servidor/arpa-puente.js`. Se copia a Stageline y se usa en el navegador, en Electron o en Node 18+.
+- La consola de Taber tiene que estar abierta (`http://localhost:7777` en la compu de la iglesia). Ella recibe las órdenes y las pasa a las pantallas, así el equipo de multimedia ve todo lo que pasa.
+- En la consola, en la sección Pantallas, sale «✓ Arpa conectada». También hay una casilla «Hacer caso a lo que mande Arpa» para apagar el puente si hace falta.
+
+## 1. Conectarse
+
+`GET /api/events?role=arpa` (SSE). Mientras esté abierto, Arpa sale como conectada. Llegan estos eventos:
+
+| Evento | Qué trae |
+|---|---|
+| `state` | Lo que está en pantalla (`show`: texto, media, anuncios, descanso, negro o fondo; `text`; `level`; `media`…). |
+| `media` | La lista de archivos que tiene Taber: `[{id, url, name, type, size, from}]`. |
+| `sync` | El reloj del video (ver punto 4). |
+| `clients` | `{screens, arpa, consola}`: cuántos aparatos hay conectados. |
+
+## 2. Órdenes: `POST /api/arpa`
+
+Se manda un JSON (o una lista de ellos). La respuesta es `{"ok":true}`, o `409` si la consola no está abierta.
+
+| Orden | Qué hace |
+|---|---|
+| `{"cmd":"song","id":"carpeta/","section":"Coro"}` | Abre la canción (por el `id` de Arpa, o por `title`) y pasa en vivo esa sección. `section` es el nombre o el número (desde 0). `n`: 2 = el segundo «Coro». `page`: la pantalla dentro de la sección. `level`: la intensidad (1‑6). Sin `section` solo abre la canción sin pasarla. |
+| `{"cmd":"next"}` / `{"cmd":"prev"}` | Pantalla siguiente o anterior. |
+| `{"cmd":"card","i":3}` | Una pantalla exacta de lo que esté abierto. |
+| `{"cmd":"text","lines":["línea 1","línea 2"],"level":4}` | Letra suelta, para una canción que no está en Taber. |
+| `{"cmd":"level","v":5}` | Intensidad, del 1 al 6. |
+| `{"cmd":"show","v":"descanso"}` | descanso, negro, fondo, texto, anuncios o media. |
+| `{"cmd":"bible","ref":"Juan 3:16-18"}` | Busca el pasaje y pasa el primer versículo. |
+| `{"cmd":"songs","setlist":{…}}` | Manda el `setlist.json` entero: Taber agrega o actualiza las canciones. |
+| `{"cmd":"media","id":"m3","play":true}` | Pasa una imagen o un video a pantalla completa. `pos`: el segundo donde empieza. |
+| `{"cmd":"play"}` / `{"cmd":"pause"}` | Play o pausa del video que está en pantalla. |
+
+## 3. Archivos
+
+- **Mandar a Taber**: `POST /api/media?from=arpa&name=video.mp4`, con el archivo como cuerpo y su `Content-Type`. Responde `{id, url, name, kind}`. Se guarda en la carpeta `multimedia` junto al programa, así no se pierde al cerrar.
+- **Ver los que hay**: `GET /api/media`.
+- **Bajar uno**: `GET /media/m3` (acepta `Range`, así el video empieza a reproducir antes de bajarse entero).
+- **Borrar**: `DELETE /api/media/m3`.
+
+Lo que se sube desde la consola de Taber (pestaña Videos) también aparece aquí, así Arpa puede bajarlo para poner el audio.
+
+## 4. Video con el audio en Arpa
+
+Las pantallas ponen el video **sin sonido**. Arpa reproduce el **mismo archivo** y se oye por la consola de audio. Los dos siguen el mismo reloj:
+
+`sync = {id, playing, pos, at}`: el video `id` iba en el segundo `pos` en el instante `at` (hora del servidor de Taber, en milisegundos). Si `playing` es verdadero, va avanzando.
+
+- Cada aparato pide la hora con `GET /api/time` (el cliente lo hace 5 veces y se queda con la más rápida) para saber cuánto se desfasa su reloj.
+- Cada 250 ms calcula dónde debería ir el video. Si se pasa por más de 0,4 s, salta. Si es menos, acelera o frena un poco (±5 %) hasta alcanzarlo.
+- Quien da play o pausa (la consola de Taber o Arpa con `POST /api/sync`) manda un `sync` nuevo, y el servidor lo reparte a todos.
+
+En las pruebas quedaron a menos de 10 ms de diferencia después de unos segundos.
+
+Con `arpa-puente.js`:
+
+```js
+const taber = TaberPuente('http://192.168.1.50:7777').conectar();
+const audio = document.createElement('video');      // o <audio>; sale por la tarjeta de sonido de Arpa
+taber.seguirVideo(audio);                          // baja el archivo solo y lo sigue
+taber.subir(archivo, archivo.name).then(m => taber.video(m.id, {play: true}));
+```
+
+En la consola de Taber, en la pestaña Videos, se elige de dónde sale el sonido: «De Arpa» (normal), «De esta computadora» o «Sin sonido».

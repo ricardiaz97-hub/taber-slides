@@ -4,7 +4,7 @@
    - http://localhost:7777          → la consola (Taber)
    - http://IP-DE-ESTA-PC:7777/pantalla → en el navegador de cada pantalla o televisor
    - http://localhost:7777/obs      → Fuente de navegador en OBS (letras con fondo transparente)
-   Otra computadora (por ejemplo Arpa) puede mandar órdenes con POST /api/state. */
+   Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 const http=require('http'),https=require('https'),crypto=require('crypto'),fs=require('fs'),path=require('path'),os=require('os'),{exec}=require('child_process');
 
@@ -75,7 +75,23 @@ function saveLib(buf){
   try{if(fs.existsSync(LIB))fs.copyFileSync(LIB,path.join(DATA_DIR,'biblioteca-respaldo.json'))}catch(e){}
   const tmp=LIB+'.tmp';fs.writeFileSync(tmp,buf);fs.renameSync(tmp,LIB);
 }
+/* Archivos (imágenes y videos): se guardan en la carpeta "multimedia" junto al programa,
+   así sirven para las pantallas y para Arpa, y siguen ahí aunque se cierre el programa. */
+const MEDIA_DIR=path.join(DATA_DIR,'multimedia');
 const media=new Map();let mediaN=0;
+function mediaList(){const out=[];for(const [id,m] of media)out.push({id,url:'/media/'+id,name:m.name,type:m.type,size:m.size,from:m.from,t:m.t});return out}
+function mediaKind(type,name){return /^video\//.test(type)||/\.(mp4|webm|mov|m4v)$/i.test(name)?'video':/^audio\//.test(type)||/\.(mp3|wav|m4a|ogg)$/i.test(name)?'audio':'imagen'}
+const MIME={mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg'};
+function loadMediaDir(){
+  try{fs.mkdirSync(MEDIA_DIR,{recursive:true})}catch(e){}
+  let files=[];try{files=fs.readdirSync(MEDIA_DIR)}catch(e){return}
+  files.forEach(f=>{const m=/^(m\d+)-(.+)$/.exec(f);if(!m)return;let st;try{st=fs.statSync(path.join(MEDIA_DIR,f))}catch(e){return}
+    const n=+m[1].slice(1);if(n>mediaN)mediaN=n;const ext=(f.split('.').pop()||'').toLowerCase();
+    media.set(m[1],{file:path.join(MEDIA_DIR,f),name:m[2],type:MIME[ext]||'application/octet-stream',size:st.size,from:'',t:st.mtimeMs})});
+}
+function safeName(n){return String(n||'archivo').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(-80)||'archivo'}
+/* Reloj común: los videos se sincronizan con la hora de este servidor (Arpa y las pantallas la piden con /api/time) */
+let sync=null;
 const clients=new Set();
 
 function ips(){
@@ -86,10 +102,12 @@ function ips(){
     out.push({a:n.address,s:score+virt})}}}
   return out.sort((x,y)=>x.s-y.s).map(x=>x.a);
 }
-function screens(){let n=0;for(const c of clients)if(c.role!=='operador')n++;return n}
+function screens(){let n=0;for(const c of clients)if(c.role==='pantalla'||c.role==='obs')n++;return n}
+function count(role){let n=0;for(const c of clients)if(c.role===role)n++;return n}
+function toRole(role,ev,data){let n=0;for(const c of clients)if(c.role===role){sse(c,ev,data);n++}return n}
 function sse(c,ev,data){try{c.res.write('event: '+ev+'\ndata: '+data+'\n\n')}catch(e){}}
 function broadcast(ev,data){for(const c of clients)sse(c,ev,data)}
-function announce(){broadcast('clients',JSON.stringify({screens:screens()}))}
+function announce(){broadcast('clients',JSON.stringify({screens:screens(),arpa:count('arpa'),consola:count('operador')}))}
 
 function readBody(req,limit){
   return new Promise((res,rej)=>{const chunks=[];let n=0;
@@ -101,7 +119,7 @@ function send(res,code,body,type,extra){res.writeHead(code,Object.assign({'Conte
 const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x');const p=u.pathname.replace(/\/+$/,'')||'/';
   try{
-    if(req.method==='OPTIONS'){return send(res,204,'','text/plain',{'Access-Control-Allow-Methods':'GET,POST','Access-Control-Allow-Headers':'Content-Type'})}
+    if(req.method==='OPTIONS'){return send(res,204,'','text/plain',{'Access-Control-Allow-Methods':'GET,POST,DELETE','Access-Control-Allow-Headers':'Content-Type'})}
     /* Desde otro aparato (televisor, otra compu) la dirección corta ya abre la pantalla */
     const local=/^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress||'');
     if(req.method==='GET'&&(p==='/'||p==='/index.html')&&!local){res.writeHead(302,{Location:'/pantalla'});return res.end()}
@@ -114,6 +132,8 @@ const server=http.createServer(async(req,res)=>{
       res.write('retry: 1500\n\n');
       const c={res,role:u.searchParams.get('role')||'pantalla'};clients.add(c);
       if(state)sse(c,'state',JSON.stringify(state));
+      if(sync)sse(c,'sync',JSON.stringify(sync));
+      if(c.role==='arpa'||c.role==='operador')sse(c,'media',JSON.stringify(mediaList()));
       announce();
       req.on('close',()=>{clients.delete(c);announce()});
       return;
@@ -143,18 +163,46 @@ const server=http.createServer(async(req,res)=>{
     }
     if(p==='/api/deck'&&req.method==='POST'){const b=await readBody(req,200e6);deck=b;return send(res,200,'{"ok":true}','application/json')}
     if(p==='/api/deck'&&req.method==='GET')return send(res,200,deck||'',deckType);
-    if(p==='/api/media'&&req.method==='POST'){
-      const b=await readBody(req,800e6);const id='m'+(++mediaN);
-      media.set(id,{buf:b,type:req.headers['content-type']||'application/octet-stream'});
-      if(media.size>12){const first=media.keys().next().value;media.delete(first)}
-      return send(res,200,JSON.stringify({url:'/media/'+id}),'application/json');
+    /* ===== Puente con Arpa =====
+       Arpa manda órdenes (canción, sección, siguiente, descanso…) y la consola de Taber las hace.
+       Ver servidor/PUENTE-ARPA.md */
+    if(p==='/api/time')return send(res,200,JSON.stringify({t:Date.now()}),'application/json');
+    if(p==='/api/arpa'&&req.method==='POST'){
+      const b=await readBody(req,1e6);let cmd;try{cmd=JSON.parse(b.toString('utf8'))}catch(e){return send(res,400,JSON.stringify({ok:false,error:'JSON inválido'}),'application/json')}
+      const list=Array.isArray(cmd)?cmd:[cmd];
+      const n=toRole('operador','arpa',JSON.stringify(list.map(c=>Object.assign({},c,{t:Date.now()}))));
+      if(!n)return send(res,409,JSON.stringify({ok:false,error:'La consola de Taber no está abierta'}),'application/json');
+      return send(res,200,JSON.stringify({ok:true,consolas:n}),'application/json');
     }
+    if(p==='/api/sync'&&req.method==='GET')return send(res,200,JSON.stringify(sync||{}),'application/json');
+    if(p==='/api/sync'&&req.method==='POST'){
+      /* {id, playing, pos, at}: pos = segundo del video en el instante "at" (hora del servidor, ms) */
+      const b=await readBody(req,1e5);const j=JSON.parse(b.toString('utf8'));
+      if(!j.at)j.at=Date.now();sync=j;broadcast('sync',JSON.stringify(sync));
+      return send(res,200,'{"ok":true}','application/json');
+    }
+    if(p==='/api/media'&&req.method==='GET')return send(res,200,JSON.stringify(mediaList()),'application/json');
+    if(p==='/api/media'&&req.method==='POST'){
+      const id='m'+(++mediaN),name=safeName(u.searchParams.get('name')||(id+'.bin')),file=path.join(MEDIA_DIR,id+'-'+name);
+      try{fs.mkdirSync(MEDIA_DIR,{recursive:true})}catch(e){}
+      /* Se guarda directo al disco, sin cargarlo entero en memoria (los videos pesan) */
+      let size=0;const ws=fs.createWriteStream(file);
+      await new Promise((ok,bad)=>{req.on('data',d=>{size+=d.length;if(size>4e9){bad(new Error('grande'));req.destroy()}});req.pipe(ws);ws.on('finish',ok);ws.on('error',bad);req.on('error',bad)});
+      const type=req.headers['content-type']||MIME[(name.split('.').pop()||'').toLowerCase()]||'application/octet-stream';
+      media.set(id,{file,name,type,size,from:u.searchParams.get('from')||'',t:Date.now()});
+      const ml=JSON.stringify(mediaList());toRole('operador','media',ml);toRole('arpa','media',ml);
+      return send(res,200,JSON.stringify({id,url:'/media/'+id,name,kind:mediaKind(type,name)}),'application/json');
+    }
+    const md=/^\/api\/media\/(m\d+)$/.exec(p);
+    if(md&&req.method==='DELETE'){const m=media.get(md[1]);if(m){media.delete(md[1]);try{fs.unlinkSync(m.file)}catch(e){}}const ml=JSON.stringify(mediaList());toRole('operador','media',ml);toRole('arpa','media',ml);return send(res,200,'{"ok":true}','application/json')}
     const mm=/^\/media\/(m\d+)$/.exec(p);
     if(mm&&media.has(mm[1])){
-      const m=media.get(mm[1]),size=m.buf.length,range=req.headers.range;
-      if(range){const r=/bytes=(\d*)-(\d*)/.exec(range)||[];let s=r[1]?+r[1]:0,e=r[2]?+r[2]:size-1;if(e>=size)e=size-1;
-        res.writeHead(206,{'Content-Type':m.type,'Content-Range':'bytes '+s+'-'+e+'/'+size,'Accept-Ranges':'bytes','Content-Length':e-s+1});return res.end(m.buf.subarray(s,e+1))}
-      res.writeHead(200,{'Content-Type':m.type,'Content-Length':size,'Accept-Ranges':'bytes'});return res.end(m.buf);
+      const m=media.get(mm[1]);let size;try{size=fs.statSync(m.file).size}catch(e){return send(res,404,'No existe')}
+      const range=req.headers.range,h0={'Content-Type':m.type,'Accept-Ranges':'bytes','Access-Control-Allow-Origin':'*','Cache-Control':'max-age=86400','Content-Disposition':'inline; filename="'+encodeURIComponent(m.name)+'"'};
+      if(range){const r=/bytes=(\d*)-(\d*)/.exec(range)||[];let s0=r[1]?+r[1]:0,e=r[2]?+r[2]:size-1;if(!r[1]&&r[2]){s0=Math.max(0,size-(+r[2]));e=size-1}if(e>=size)e=size-1;
+        if(s0>e||s0>=size){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+        res.writeHead(206,Object.assign(h0,{'Content-Range':'bytes '+s0+'-'+e+'/'+size,'Content-Length':e-s0+1}));return fs.createReadStream(m.file,{start:s0,end:e}).pipe(res)}
+      res.writeHead(200,Object.assign(h0,{'Content-Length':size}));return fs.createReadStream(m.file).pipe(res);
     }
     send(res,404,'No existe');
   }catch(e){send(res,400,'Error: '+e.message)}
@@ -170,6 +218,7 @@ function openBrowser(){
   const cmd=process.platform==='win32'?'start "" "'+url+'"':process.platform==='darwin'?'open "'+url+'"':'xdg-open "'+url+'"';
   exec(cmd,()=>{});
 }
+loadMediaDir();
 server.listen(PORT,'0.0.0.0',()=>{
   const list=ips();
   console.log('\n  ==============================================');

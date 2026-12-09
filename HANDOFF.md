@@ -79,8 +79,8 @@ Está en el README, en «Armar el paquete para la iglesia». Lo clave:
 ## Pendiente (pedido por Ricardo)
 
 1. ~~Logo más grande en el descanso~~: hecho (logo protagonista, brillo según el diseño, control «Tamaño del logo»).
-2. **Pestaña clara para pasar imágenes y video**, con el video pre-renderizado o precargado para que no se trabe. El audio de esos videos debe salir **de la compu de Ricardo (Arpa)**, que está conectada a la consola, sincronizado con lo que se ve. Depende del punto 3.
-3. **Puente Arpa ↔ Taber Screens**, que Ricardo hará en su casa con Claude Code y su carpeta Stageline. Que su compu, en la misma red, pueda **enviar comandos y archivos** a Taber Screens y **recibir archivos** (por ejemplo los videos, para reproducir el audio en su compu). El servidor ya acepta `POST /api/state` (con `"partial":true`), `GET /api/events` (SSE) y `POST /api/media`; falta el lado de Arpa y la sincronía del video.
+2. ~~Pestaña para imágenes y video~~: hecho, pestaña **Videos** en Pantallas. El video sale sin sonido en las pantallas, precargado, y con controles (Reproducir, Pausa, Desde el inicio) en «En vivo». El sonido se elige: de Arpa, de esta compu o sin sonido.
+3. **Puente Arpa ↔ Taber Screens**: el lado de Taber ya está hecho y probado (dic 2026). Ver `servidor/PUENTE-ARPA.md`. Arpa manda órdenes (`POST /api/arpa`: canción y sección, siguiente, intensidad, descanso, Biblia, video…), sube y baja archivos (`/api/media`, que se guardan en la carpeta `multimedia`) y sigue el reloj del video (`sync`, `/api/time`) para poner el audio en sincronía. **Falta el lado de Arpa**: copiar `servidor/arpa-puente.js` a Stageline y conectarlo a sus botones y a su reproductor. En el código, `Link.onArpa`, `showMedia` y `followAudio` en screens.js, y `CLOCK`/`follow` en screens-out.js. **Como cambió el servidor, hay que rehacer `TaberScreens.exe` y el ZIP de la iglesia.**
 4. **Más legibilidad y facilidad de uso** en general.
 5. Opcional: aviso más claro de anuncios vencidos (ya se muestra cuántos no salen y por qué).
 
