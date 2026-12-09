@@ -56,7 +56,7 @@ def tz(css):
         return 'font-size:calc(('+v+')*var('+k+',1))'
     return re.sub(r'font-size:([^;}]+)',rep,css)
 theme=scope(tz((P/'theme-vidrio.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-plantillas.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-resplandor.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-permanecemos.css').read_text(encoding='utf-8')))+'\n'+scope(tz((P/'theme-firmes.css').read_text(encoding='utf-8')))
-ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')+'\n'+(P/'redes.css').read_text(encoding='utf-8')+'\n'+(P/'estudio.css').read_text(encoding='utf-8')
+ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(encoding='utf-8')+'\n'+(P/'redes.css').read_text(encoding='utf-8')+'\n'+(P/'estudio.css').read_text(encoding='utf-8')+'\n'+(P/'claro.css').read_text(encoding='utf-8')
 body=(P/'body.html').read_text(encoding='utf-8')
 fonts_css=font_css()
 styles=f'<style id="font-css">{fonts_css}</style>\n<style id="theme-css">\n{theme}\n</style>\n<style id="ui-css">\n{ui}\n</style>\n'

@@ -419,7 +419,7 @@ function build(){
   el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide(document.body.classList.contains('ts-mode')?2:0)}},'Guía');
   $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
   ['bExport','bPresent'].forEach(function(id){var b=document.getElementById(id);if(b)b.hidden=true});
-  document.body.classList.add('cv');
+  document.body.classList.add('cv','u50');
   buildSide();drawLib();drawCards();
   document.addEventListener('keydown',keys);
 }
