@@ -1058,8 +1058,9 @@ body.cv .rd-top .sp{flex:1}
 body.cv .rd-top .rd-fmt{width:auto}
 body.cv .rd-top .rd-fmt button{flex:none}
 body.cv .rd-size{white-space:nowrap}
-body.cv .rd-frame{flex:1;min-height:0;padding:12px;background:radial-gradient(rgba(245,238,230,.07) 1px,transparent 1.2px) 0 0/18px 18px}
-body.cv .rd-cv{max-height:calc(100dvh - 330px);background:transparent}
+body.cv .rd-frame{flex:1;min-height:0;padding:12px;container-type:size;overflow:hidden;background:radial-gradient(rgba(245,238,230,.07) 1px,transparent 1.2px) 0 0/18px 18px}
+body.cv .rd-cv{max-height:calc(100dvh - 330px);max-width:calc(100cqw - 24px);max-height:calc(100cqh - 24px);background:transparent}
+body.cv .rd-tools,body.cv .rd-pages,body.cv .rd-top{flex:none}
 body.cv .rd-tools{justify-content:center;gap:14px}
 body.cv .cv-wide{width:100%;justify-content:center}
 body.cv .rd-side .ts-seg{flex-wrap:wrap}
@@ -1103,6 +1104,8 @@ body.cv .rd-pages .cv-add{flex-basis:112px;min-height:64px}
   body.cv .u-brand b{letter-spacing:.08em;font-size:15px}
   body.cv .ts-themesel{min-width:140px}
 }
+/* el aviso sale arriba para no tapar la tira de páginas */
+body.cv .u-toast{top:84px;bottom:auto}
 
 </style>
 </head>
