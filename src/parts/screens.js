@@ -204,20 +204,20 @@ function secLevel(name){
 }
 function parseSong(song){
   var per=Math.max(1,Math.min(6,D.set.lines||2));
-  var secs=[],cur=null,block=[];
-  function flushBlock(){if(!block.length)return;if(!cur){cur={name:'Letra',blocks:[]};secs.push(cur)}cur.blocks.push(block);block=[]}
+  var secs=[],cur=null,block=[],nb=[],ln=0,LT=Array.isArray(song.lt)?song.lt:null;
+  function flushBlock(){if(!block.length)return;if(!cur){cur={name:'Letra',blocks:[],ns:[]};secs.push(cur)}cur.blocks.push(block);cur.ns.push(nb);block=[];nb=[]}
   String(song.lyrics||'').replace(/\r/g,'').split('\n').forEach(function(raw){
     var l=raw.trim(),m=/^\[(.+)\]$/.exec(l);
-    if(m||SEC_RE.test(l)&&l.length<30){flushBlock();cur={name:(m?m[1]:l.replace(/:$/,'')).trim(),blocks:[]};secs.push(cur);return}
+    if(m||SEC_RE.test(l)&&l.length<30){flushBlock();cur={name:(m?m[1]:l.replace(/:$/,'')).trim(),blocks:[],ns:[]};secs.push(cur);return}
     if(!l){flushBlock();return}
-    block.push(l);
+    block.push(l);nb.push(ln++);
   });
   flushBlock();
   var cards=[];
   secs.forEach(function(s,si){
     var lv=song.levels&&song.levels[si]?song.levels[si]:secLevel(s.name);
-    var pages=[];s.blocks.forEach(function(b){for(var i=0;i<b.length;i+=per)pages.push(b.slice(i,i+per))});
-    pages.forEach(function(p,pi){cards.push({kind:'letra',label:s.name+(pages.length>1?' · '+(pi+1)+'/'+pages.length:''),sec:si,secName:s.name,first:pi===0,lines:p,level:lv})});
+    var pages=[],pt=[];s.blocks.forEach(function(b,bi){for(var i=0;i<b.length;i+=per){pages.push(b.slice(i,i+per));var t=LT?LT[s.ns[bi][i]]:null;pt.push(t!=null&&isFinite(t)?t:null)}});
+    pages.forEach(function(p,pi){cards.push({kind:'letra',label:s.name+(pages.length>1?' · '+(pi+1)+'/'+pages.length:''),sec:si,secName:s.name,first:pi===0,lines:p,level:lv,t:pt[pi]})});
   });
   return cards;
 }
@@ -250,11 +250,13 @@ function arpaSongs(json){
       var key=m?'m:'+m.id:(l.sec?'s:'+l.sec+':'+blocks.length:'x');
       var name=m?m.name:(l.sec||'Letra');
       if(l.sec&&!m){key='s:'+l.sec}
-      if(!cur||cur.key!==key||(l.sec&&cur.sec!==l.sec)){cur={key:key,sec:l.sec||'',name:niceSec(name),lv:m&&ARPA_LV[m.int]||arpaDefault(name),lines:[]};blocks.push(cur)}
-      cur.lines.push(String(l.text).trim());
+      if(!cur||cur.key!==key||(l.sec&&cur.sec!==l.sec)){cur={key:key,sec:l.sec||'',name:niceSec(name),lv:m&&ARPA_LV[m.int]||arpaDefault(name),lines:[],ts:[]};blocks.push(cur)}
+      cur.lines.push(String(l.text).trim());cur.ts.push(l.t!=null&&isFinite(+l.t)?+l.t:null);
     });
     var levels={},txt=blocks.map(function(b,i){levels[i]=b.lv;return '['+b.name+']\n'+b.lines.join('\n')}).join('\n\n');
-    out.push({id:uid(),arpa:a.id||rel,title:a.name||rel.replace(/\/$/,''),artist:a.artist||'',lyrics:txt,levels:levels});
+    /* lt: el segundo de cada línea en Arpa, en el mismo orden que la letra. Sirve para pasar las pantallas a tiempo */
+    var lt=[];blocks.forEach(function(b){lt=lt.concat(b.ts)});
+    out.push({id:uid(),arpa:a.id||rel,title:a.name||rel.replace(/\/$/,''),artist:a.artist||'',lyrics:txt,levels:levels,lt:lt.some(function(x){return x!=null})?lt:null});
   });
   out.sort(function(x,y){return x.title.localeCompare(y.title,'es')});
   return out;
@@ -263,7 +265,8 @@ function mergeArpa(list){
   var add=0,upd=0;
   list.forEach(function(s){
     var old=D.songs.filter(function(x){return x.arpa&&x.arpa===s.arpa})[0];
-    if(old){if(old.lyrics!==s.lyrics||JSON.stringify(old.levels)!==JSON.stringify(s.levels)){old.title=s.title;old.artist=s.artist;old.lyrics=s.lyrics;old.levels=s.levels;upd++}}
+    if(old){if(old.lyrics!==s.lyrics||JSON.stringify(old.levels)!==JSON.stringify(s.levels)){old.title=s.title;old.artist=s.artist;old.lyrics=s.lyrics;old.levels=s.levels;upd++}
+      if(s.lt&&JSON.stringify(old.lt)!==JSON.stringify(s.lt)&&old.lyrics===s.lyrics)old.lt=s.lt}
     else{D.songs.push(s);add++}
   });
   /* El ejemplo se quita cuando ya hay canciones de verdad */
@@ -794,6 +797,35 @@ function secCard(cards,sec,n){
   return hits.length?hits[Math.min(hits.length,Math.max(1,+n||1))-1]:-1;
 }
 function sameLines(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every(function(x,j){return String(x)===String(b[j])})}
+/* ---------- Seguir la letra a tiempo dentro de una sección ----------
+   Arpa avisa cuando empieza cada sección. Las canciones que vienen de Arpa traen el segundo de cada línea,
+   así que Taber pasa solo las pantallas de esa sección a su tiempo, como en Arpa. Se detiene si alguien
+   toca otra pantalla, si Arpa manda otra orden o al terminar la sección. */
+var arpaF=null,arpaT=0,LEAD=.35;
+function arpaStop(){clearInterval(arpaT);arpaT=0;arpaF=null}
+function cardWithLine(from,line){var w=noAcc(line).replace(/[^a-z0-9ñ ]/g,'').trim();if(!w)return -1;var hit=-1;
+  var test=function(j){var c=C.cards[j];return c&&c.kind==='letra'&&c.lines.some(function(l){return noAcc(l).replace(/[^a-z0-9ñ ]/g,'').trim()===w})};
+  for(var j=Math.max(0,from);j<C.cards.length&&hit<0;j++)if(test(j))hit=j;for(j=0;j<from&&hit<0;j++)if(test(j))hit=j;return hit}
+function cardAtTime(t){var best=-1;C.cards.forEach(function(c,j){if(c.kind==='letra'&&c.t!=null&&c.t<=t+LEAD)best=j});return best}
+function arpaFollow(songId,i,t,lvl){
+  arpaStop();
+  var c0=C.cards[i];if(!c0||c0.kind!=='letra')return;
+  var sec=c0.sec,end=i;while(end+1<C.cards.length&&C.cards[end+1].sec===sec)end++;
+  var t0=t!=null?t:c0.t;
+  /* Cuánto dura la sección: hasta la primera línea de la sección siguiente */
+  var next=C.cards[end+1],dur=next&&next.t!=null&&t0!=null?next.t-t0:(C.cards[end].t!=null&&t0!=null?C.cards[end].t-t0+6:0);
+  arpaF={song:songId,i:i,at:Date.now(),dur:Math.max(0,dur),lastSet:C.live};
+  if(t0==null||end===i&&t==null)return;
+  var F=arpaF;
+  arpaT=setInterval(function(){
+    if(arpaF!==F)return;
+    if(C.live!==F.lastSet||S.show!=='texto'||!C.item||C.item.kind!=='song'||C.songId!==songId){clearInterval(arpaT);arpaT=0;return}
+    var now=t0+(Date.now()-F.at)/1000,j=-1;
+    for(var k=i;k<=end;k++){var ck=C.cards[k];if(ck.t!=null&&ck.t<=now+LEAD)j=k}
+    if(j>C.live){if(lvl&&/^[1-6]$/.test(String(lvl)))C.cards[j].level=+lvl;goCard(j);F.lastSet=C.live}
+    if(C.live>=end||now>t0+F.dur+2){clearInterval(arpaT);arpaT=0}
+  },150);
+}
 var arpaLast=0;
 function arpaSay(t){if(Date.now()-arpaLast>1500){arpaLast=Date.now();API.toast('Arpa: '+t)}}
 Link.onArpa=function(c){
@@ -802,22 +834,29 @@ Link.onArpa=function(c){
   if(k==='song'){
     var s=findSong(c);if(!s){API.toast('Arpa pidió «'+(c.title||c.id)+'», pero esa canción no está en Taber. Usa «Traer de Arpa».');return}
     if(C.songId!==s.id||!C.item||C.item.kind!=='song'){C.tab='canciones';selectSong(s.id);arpaSay(s.title)}
-    if(c.section==null&&c.card==null&&!c.live)return;
-    var i=c.card!=null?+c.card:secCard(C.cards,c.section,c.n);
+    if(c.section==null&&c.card==null&&c.pos==null&&c.line==null&&!c.live)return;
+    var i=c.card!=null?+c.card:c.section==null&&(c.pos!=null||c.line!=null)?0:secCard(C.cards,c.section,c.n);
+    /* line: el texto de la línea que va cantando Arpa (busca la pantalla que la tiene, primero en la sección) */
+    if(c.line!=null){var jl=cardWithLine(i,c.line);if(jl>=0)i=jl}
     if(i<0){arpaSay('no encontré la sección «'+c.section+'» en '+s.title);return}
     i+=Math.max(0,+c.page||0);
     i=Math.min(i,C.cards.length-1);
     if(c.level&&/^[1-6]$/.test(String(c.level)))C.cards[i]&&(C.cards[i].level=+c.level);
-    /* Arpa puede mandar la misma orden muchas veces seguidas: si esa pantalla ya está en vivo,
-       no se vuelve a animar la letra (si no, se queda borrosa y nunca se alcanza a leer) */
-    if(C.live===i&&S.show==='texto'&&C.cards[i]&&C.cards[i].kind==='letra'&&S.text&&sameLines(S.text.lines,C.cards[i].lines)){
-      var lv=C.cards[i].level;if(D.set.auto&&lv&&S.level!==lv){S.level=lv;push()}return;
+    /* Con el segundo de la canción (pos) se va directo a la pantalla que toca */
+    if(c.pos!=null&&isFinite(+c.pos)){var jt=cardAtTime(+c.pos);if(jt>=0)i=jt}
+    /* Arpa puede repetir la misma orden muchas veces: si ya estamos en esa sección (siguiéndola a tiempo)
+       o esa pantalla ya está en vivo, no se vuelve a empezar (si no, la letra se queda borrosa o regresa) */
+    if(c.pos==null&&arpaF&&arpaF.song===s.id&&arpaF.i===i&&C.live>=0&&C.cards[C.live]&&C.cards[C.live].sec===C.cards[i].sec&&S.show==='texto'&&(Date.now()-arpaF.at)/1000<arpaF.dur-1){
+      var lv0=C.cards[C.live].level;if(c.level)lv0=+c.level;if(D.set.auto&&lv0&&S.level!==lv0){S.level=lv0;push()}return;
     }
-    goCard(i);
+    if(C.live===i&&S.show==='texto'&&C.cards[i]&&C.cards[i].kind==='letra'&&S.text&&sameLines(S.text.lines,C.cards[i].lines)){
+      var lv=C.cards[i].level;if(D.set.auto&&lv&&S.level!==lv){S.level=lv;push()}
+    }else goCard(i);
+    arpaFollow(s.id,i,c.pos!=null&&isFinite(+c.pos)?+c.pos:null,c.level);
   }
-  else if(k==='next')step(1);
-  else if(k==='prev')step(-1);
-  else if(k==='card')goCard(+c.i||0);
+  else if(k==='next'){arpaStop();step(1)}
+  else if(k==='prev'){arpaStop();step(-1)}
+  else if(k==='card'){arpaStop();goCard(+c.i||0)}
   else if(k==='level'){var l=+c.v||+c.level;if(l>=1&&l<=6)setLevel(l)}
   else if(k==='show'){var v=c.v||c.show;if(['descanso','negro','fondo','texto','anuncios','media'].indexOf(v)<0)return;if(S.show!==v){if(v==='texto'&&!S.text||v==='media'&&!S.media)return;if(isContent(S.show))prevContent=S.show;S.show=v;if(v==='texto')S.textRev++;push()}}
   else if(k==='text'){/* Letra suelta, para cuando la canción no está en Taber */
@@ -961,8 +1000,8 @@ function openGuide(start){
 /* Las canciones de Arpa (canciones-arpa.json junto a TaberScreens.exe) se traen solas; si cambian, se actualizan */
 function syncServerSongs(){
   fetch('/canciones-arpa.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-    var stamp=j.stamp||'';if(stamp&&D.set.arpaStamp===stamp)return;
-    var r=mergeArpa(arpaSongs(j));D.set.arpaStamp=stamp;save();
+    var stamp=j.stamp||'';if(stamp&&D.set.arpaStamp===stamp&&D.set.arpaLt)return;
+    var r=mergeArpa(arpaSongs(j));D.set.arpaStamp=stamp;D.set.arpaLt=1;save();if(C.songId&&C.item&&C.item.kind==='song'){var lv=C.live;C.cards=parseSong(C.item.song);C.live=lv}
     if(r.add||r.upd)API.toast('Canciones de Arpa: '+r.add+' nuevas'+(r.upd?', '+r.upd+' actualizadas':''));
     if(C.tab==='canciones')drawLib();
   }).catch(function(){});

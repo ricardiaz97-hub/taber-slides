@@ -25,6 +25,8 @@ Se manda un JSON (o una lista de ellos). La respuesta es `{"ok":true}`, o `409` 
 | Orden | Qué hace |
 |---|---|
 | `{"cmd":"song","id":"carpeta/","section":"Coro"}` | Abre la canción (por el `id` de Arpa, o por `title`) y pasa en vivo esa sección. `section` es el nombre o el número (desde 0). `n`: 2 = el segundo «Coro». `page`: la pantalla dentro de la sección. `level`: la intensidad (1‑6). Sin `section` solo abre la canción sin pasarla. |
+| `{"cmd":"song","id":"carpeta/","line":"Día y noche gloria yo te daré"}` | Pasa la pantalla que tiene esa línea (busca primero desde la sección). |
+| `{"cmd":"song","id":"carpeta/","pos":73.4}` | Pasa la pantalla que toca en ese segundo de la canción (usa los tiempos de la letra de Arpa) y sigue sola desde ahí. |
 | `{"cmd":"next"}` / `{"cmd":"prev"}` | Pantalla siguiente o anterior. |
 | `{"cmd":"card","i":3}` | Una pantalla exacta de lo que esté abierto. |
 | `{"cmd":"text","lines":["línea 1","línea 2"],"level":4}` | Letra suelta, para una canción que no está en Taber. |
@@ -34,6 +36,8 @@ Se manda un JSON (o una lista de ellos). La respuesta es `{"ok":true}`, o `409` 
 | `{"cmd":"songs","setlist":{…}}` | Manda el `setlist.json` entero: Taber agrega o actualiza las canciones. |
 | `{"cmd":"media","id":"m3","play":true}` | Pasa una imagen o un video a pantalla completa. `pos`: el segundo donde empieza. |
 | `{"cmd":"play"}` / `{"cmd":"pause"}` | Play o pausa del video que está en pantalla. |
+
+**Letra a tiempo sin hacer nada más:** las canciones que vienen de Arpa guardan el segundo de cada línea (`lt`). Con solo avisar la sección (`section`), Taber pasa sola las pantallas de esa sección a su tiempo, como en Arpa (0,35 s antes de que se cante). Si Arpa repite la misma orden de sección, no se reinicia. Se detiene si alguien toca otra pantalla o si Arpa manda `next`, `prev` o `card`. El campo `t` no se usa para esto: el servidor lo ocupa para la hora de la orden.
 
 ## 3. Archivos
 
