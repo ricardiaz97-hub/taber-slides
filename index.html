@@ -3521,8 +3521,12 @@ function Out(root,opt){
       /* Texto */
       tzK=+st.tz||1;
       var key=JSON.stringify(st.text||null)+'|'+(st.textRev||0)+'|'+tzK;
+      /* Si llega la misma letra otra vez muy seguido (p. ej. Arpa repitiendo la orden), no se reinicia la animación:
+         si no, la letra se queda borrosa o invisible porque nunca termina de entrar */
+      var same=JSON.stringify(st.text||null)+'|'+tzK;
+      if(key!==last.text&&same===last.same&&st.text&&Date.now()-last.at<2500&&txt.querySelector('.ts-card:not(.out)'))last.text=key;
       if(key!==last.text||lvl!==last.lvl&&st.text&&st.text.kind==='letra'){
-        if(key!==last.text)renderText(st.text,lvl);else{var cc=txt.querySelector('.ts-card:not(.out)');if(cc)cc.className=cc.className.replace(/lv\d/,'lv'+lvl)}
+        if(key!==last.text){renderText(st.text,lvl);last.at=Date.now();last.same=same}else{var cc=txt.querySelector('.ts-card:not(.out)');if(cc)cc.className=cc.className.replace(/lv\d/,'lv'+lvl)}
         last.text=key;
       }
       last.lvl=lvl;
