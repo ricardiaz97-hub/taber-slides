@@ -153,6 +153,8 @@ function createRuntime(deck,o){
 
 /* ===== Tipos de diapositiva (plantillas) ===== */
 function bg(src,cls){return src?'<div class="bg '+(cls||'')+'" aria-hidden="true"><img src="'+E(src)+'" alt=""></div>':''}
+/* foto de una plantilla con varias: data-ph dice qué campo es, para poder tocarla y cambiarla en la vista previa */
+function plPh(d,k,i,cls){return d[k]?'<div class="shot kb in'+(cls?' '+cls:'')+'" data-ph="'+k+'" style="--i:'+(i||0)+'"><img src="'+E(d[k])+'" alt=""></div>':'<div class="shot pl-empty'+(cls?' '+cls:'')+'" data-ph="'+k+'"><span>+ Foto</span></div>'}
 function nextWeek(){var d=new Date();d.setDate(d.getDate()+7);d.setHours(17,0,0,0);var p=function(n){return (n<10?'0':'')+n};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T17:00'}
 function szv(d,name,map){var v=map[d.size||'l'];return '--'+name+':'+v+'px'}
 var MEGA={l:168,m:128,s:96},TITLE={l:104,m:84,s:66},SUB={l:84,m:68,s:54},VS={l:58,m:48,s:40};
@@ -179,7 +181,7 @@ var TYPES={
       return '<div class="mdf'+(d.img?'':' noimg')+'"><div class="col">'+(d.label?'<div class="t-label in" style="--i:0">'+E(d.label)+'</div>':'')
         +'<h2 class="t-title in" style="--i:1;margin-top:14px;'+szv(d,'title',TITLE)+'">'+R(d.title)+'</h2>'
         +(facts?'<div class="facts">'+facts+'</div>':'')+(d.badge?'<div class="depart in" style="--i:6">'+E(d.badge)+'</div>':'')+'</div>'
-        +(d.img?'<div class="shot kb in'+(d.fit==='contain'?' art':'')+'" style="--i:2"><img src="'+E(d.img)+'" alt=""></div>':'')+'</div>'}},
+        +(d.img?'<div class="shot kb in'+(d.fit==='contain'?' art':'')+'" data-ph="img" style="--i:2"><img src="'+E(d.img)+'" alt=""></div>':'')+'</div>'}},
 
   agenda:{name:'Cultos y horarios',desc:'Tarjetas con día, nombre y hora. Caben de 1 a 12.',eyebrow:'Cultos de la semana',accent:'',cls:'',
     def:function(){return {title:'Nuestros *cultos*',items:[{dia:'Viernes',nombre:'Noche de oración',hora:'6:00 p.m.'},{dia:'Sábado',nombre:'Nombre del culto',hora:'5:00 p.m.'},{dia:'Domingo',nombre:'Devocional',hora:'9:00 a.m.'}]}},
@@ -237,7 +239,7 @@ var TYPES={
   cuenta:{name:'Cuenta regresiva',desc:'Cuenta los días, horas y minutos que faltan para un evento. Con afiche opcional.',eyebrow:'Grabación en vivo',accent:'',cls:'',
     def:function(){return {label:'Próximamente',title:'Nombre del evento',sub:'Una línea sobre el evento',fecha:'*7 de noviembre* · 5:00 p.m.',target:nextWeek(),img:null,fit:'contain'}},
     fields:[{k:'label',t:'text',label:'Etiqueta con punto de luz'},{k:'title',t:'text',label:'Título',help:RICH},{k:'sub',t:'text',label:'Subtítulo',help:RICH},{k:'fecha',t:'area',rows:2,label:'Fecha y lugar (se muestra tal cual)',help:RICH},{k:'target',t:'datetime',label:'Fecha y hora del evento (para contar)'},{k:'img',t:'image',label:'Afiche o foto (opcional)'},FIT_F],
-    render:function(d){return '<div class="rec'+(d.img?'':' noimg')+'">'+(d.img?'<div class="shot'+(d.fit==='contain'?' art':'')+' in" style="--i:1"><img src="'+E(d.img)+'" alt=""></div>':'')
+    render:function(d){return '<div class="rec'+(d.img?'':' noimg')+'">'+(d.img?'<div class="shot'+(d.fit==='contain'?' art':'')+' in" data-ph="img" style="--i:1"><img src="'+E(d.img)+'" alt=""></div>':'')
       +'<div class="col"><div class="live in" style="--i:0"><i></i>'+E(d.label)+'</div><h2 class="t-title in" style="--i:1;font-size:112px">'+R(d.title)+'</h2>'
       +(d.sub?'<p class="t-mid in" style="--i:2">'+R(d.sub)+'</p>':'')+(d.fecha?'<p class="t-big in" style="--i:3">'+R(d.fecha)+'</p>':'')
       +'<div class="countdown in" style="--i:4" data-target="'+E(d.target)+'"><div class="glass cd"><b class="cd-d">--</b><span>días</span></div><div class="glass cd"><b class="cd-h">--</b><span>horas</span></div><div class="glass cd"><b class="cd-m">--</b><span>min</span></div></div></div></div>'}},
@@ -251,16 +253,16 @@ var TYPES={
     def:function(){return {title:'Síguenos',rows:[{red:'Instagram',user:'@tuiglesia'},{red:'YouTube',user:'Nombre del canal'},{red:'WhatsApp',user:'0000-0000'}],img1:null,img2:null}},
     fields:[{k:'title',t:'text',label:'Título'},{k:'rows',t:'list',label:'Redes',itemLabel:'Red',blank:{red:'',user:''},cols:[{k:'red',label:'Red (Instagram, TikTok, Facebook…)',ph:'Instagram'},{k:'user',label:'Usuario o número',ph:'@olocuiltataber'}]},{k:'img1',t:'image',label:'Foto 1 (opcional)'},{k:'img2',t:'image',label:'Foto 2 (opcional)'}],
     render:function(d){
-      var rows=(d.rows||[]).filter(function(x){return x.red||x.user}).slice(0,6),pics=[d.img1,d.img2].filter(Boolean);
+      var rows=(d.rows||[]).filter(function(x){return x.red||x.user}).slice(0,6),pics=[['img1',d.img1],['img2',d.img2]].filter(function(q){return q[1]});
       var nets=rows.map(function(r,i){var key=String(r.red||'').toLowerCase().replace(/[^a-z]/g,''),ab=SOCIAL[key]||String(r.red||'?').slice(0,2).toUpperCase();
         return '<div class="glass net in" style="--i:'+(i+1)+'"><div class="dia">'+E(ab)+'</div><span>'+E(r.red)+'</span><b'+(String(r.user||'').length>26?' style="font-size:34px"':'')+'>'+E(r.user)+'</b></div>'}).join('');
       return '<div class="netgrid'+(pics.length?' pics':'')+'"><div class="col"><h2 class="t-title in" style="--i:0;--title:92px">'+E(d.title)+'</h2><div class="nets">'+nets+'</div></div>'
-        +(pics.length?'<div class="pics-col">'+pics.map(function(p,i){return '<div class="shot kb in" style="--i:'+(i+2)+';height:'+(pics.length>1?'400px':'600px')+'"><img src="'+E(p)+'" alt=""></div>'}).join('')+'</div>':'')+'</div>'}},
+        +(pics.length?'<div class="pics-col">'+pics.map(function(p,i){return '<div class="shot kb in" data-ph="'+p[0]+'" style="--i:'+(i+2)+';height:'+(pics.length>1?'400px':'600px')+'"><img src="'+E(p[1])+'" alt=""></div>'}).join('')+'</div>':'')+'</div>'}},
 
   foto:{name:'Foto completa',desc:'Una foto o afiche que ocupa toda la pantalla, con un texto opcional abajo.',eyebrow:'',accent:'',cls:'end',
     def:function(){return {img:null,fit:'cover',caption:''}},
     fields:[{k:'img',t:'image',label:'Foto o afiche'},FIT_F,{k:'caption',t:'text',label:'Texto abajo (opcional)'}],
-    render:function(d){return (d.img?'<div class="bg full'+(d.fit==='contain'?' contain':'')+'" aria-hidden="true"><img src="'+E(d.img)+'" alt=""></div>':'<p class="t-big in" style="align-self:center;margin:auto;color:var(--muted)">Agrega una foto en el panel de la derecha</p>')
+    render:function(d){return (d.img?'<div class="bg full'+(d.fit==='contain'?' contain':'')+'" data-ph="img" aria-hidden="true"><img src="'+E(d.img)+'" alt=""></div>':'<p class="t-big in" style="align-self:center;margin:auto;color:var(--muted)">Agrega una foto en el panel de la derecha</p>')
       +(d.caption?'<div class="glass photo-cap in" style="--i:1"><span class="t-big">'+E(d.caption)+'</span></div>':'')}},
 
   logo:{name:'Logo sobre foto',desc:'El logo de la iglesia al centro, sobre un panel de vidrio y una foto de fondo. Para abrir o cerrar.',eyebrow:'',accent:'',cls:'',noChrome:true,
@@ -268,7 +270,45 @@ var TYPES={
     fields:[{k:'bg',t:'image',label:'Foto de fondo'}],
     render:function(d){return bg(d.bg,'soft')+'<div class="pane deco"><img class="logo" src="'+E(P.logo||DEFAULT_LOGO)+'" alt="Logo"></div>'
       +'<i class="deco deco-dia" style="left:270px;top:536px"></i><i class="deco deco-dia" style="left:1634px;top:536px"></i>'
-      +'<i class="deco deco-spark" style="left:318px;top:196px"></i><i class="deco deco-spark" style="left:1566px;top:820px;width:30px;height:30px"></i><i class="deco deco-spark" style="left:1480px;top:150px;width:24px;height:24px"></i>'}}
+      +'<i class="deco deco-spark" style="left:318px;top:196px"></i><i class="deco deco-spark" style="left:1566px;top:820px;width:30px;height:30px"></i><i class="deco deco-spark" style="left:1480px;top:150px;width:24px;height:24px"></i>'}}  ,
+  /* ---- Plantillas nuevas (dic 2026): adaptadas de presentaciones de referencia, sin colores propios ---- */
+  orden:{name:'Orden del culto',desc:'Título enorme y la lista de lo que viene en el culto.',eyebrow:'Hoy',accent:'',cls:'',
+    def:function(){return {title:'El culto\nde *hoy*',items:'Bienvenida\nAlabanza\nOración\nLectura de la Palabra\nMensaje\nAnuncios\nOración final',size:'l',bg:null}},
+    fields:[{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'items',t:'area',rows:7,label:'Partes del culto (una por línea)'},SIZE_F,{k:'bg',t:'image',label:'Foto de fondo (opcional)'}],
+    render:function(d){var it=lines(d.items),n=it.length;return bg(d.bg)+'<div class="pl-split"><h1 class="t-mega in" style="--i:0;'+szv(d,'mega',MEGA)+'">'+R(d.title)+'</h1><ul class="menu pl-list" style="--evs:'+(n>9?.66:n>7?.8:1)+'">'+it.map(function(l,i){return '<li class="in" style="--i:'+(i+1)+'">'+E(l)+'</li>'}).join('')+'</ul></div>'}},
+  claves:{name:'Puntos clave en tarjetas',desc:'Título a un lado y tarjetas apiladas con una palabra y su explicación.',eyebrow:'Lo que aprendimos',accent:'',cls:'',
+    def:function(){return {title:'Puntos\n*clave*',items:[{t:'Esperanza',txt:'Dios termina lo que empieza.'},{t:'Bondad',txt:'Servir es la forma más clara de amar.'},{t:'Fe',txt:'Creer aun cuando todavía no se ve.'},{t:'Compasión',txt:'Ver a las personas como Jesús las ve.'}],size:'l',bg:null}},
+    fields:[{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'items',t:'list',label:'Tarjetas',itemLabel:'Tarjeta',blank:{t:'',txt:''},cols:[{k:'t',label:'Palabra',ph:'Fe'},{k:'txt',label:'Explicación',ph:'Creer aun cuando no se ve'}]},SIZE_F,{k:'bg',t:'image',label:'Foto de fondo (opcional)'}],
+    render:function(d){var it=(d.items||[]).filter(function(x){return x.t||x.txt}),k=it.length>4?.78:1;
+      return bg(d.bg)+'<div class="pl-split pl-k"><h1 class="t-mega in" style="--i:0;'+szv(d,'mega',MEGA)+'">'+R(d.title)+'</h1><div class="pl-cards" style="--k:'+k+'">'+it.map(function(x,i){return '<article class="glass pl-card in" style="--i:'+(i+1)+'"><h3>'+E(x.t)+'</h3>'+(x.txt?'<p>'+E(x.txt)+'</p>':'')+'</article>'}).join('')+'</div></div>'}},
+  tema:{name:'Tema del mensaje',desc:'Etiqueta, el título del mensaje en grande y unos párrafos a un lado.',eyebrow:'Mensaje de hoy',accent:'',cls:'',
+    def:function(){return {label:'El mensaje de hoy',title:'Vivir con\n*propósito*',texto:'No estamos aquí por casualidad: Dios tiene un plan para cada uno.\n\nHoy vemos cómo ese propósito se vive en lo de todos los días.',size:'l',bg:null}},
+    fields:[{k:'label',t:'text',label:'Texto pequeño de arriba'},{k:'title',t:'area',rows:3,label:'Título del mensaje',help:RICH},{k:'texto',t:'area',rows:5,label:'Texto al lado',help:'Deja una línea en blanco para separar párrafos.'},SIZE_F,{k:'bg',t:'image',label:'Foto de fondo (opcional)'}],
+    render:function(d){var ps=String(d.texto||'').split(/\n\s*\n/).map(function(p){return p.trim()}).filter(Boolean);
+      return bg(d.bg)+(d.label?'<div class="t-label in" style="--i:0">'+E(d.label)+'</div>':'')+'<div class="pl-split pl-t"><h1 class="t-mega in" style="--i:1;'+szv(d,'mega',{l:140,m:116,s:92})+'">'+R(d.title)+'</h1><div class="pl-txt">'+ps.map(function(p,i){return '<p class="in" style="--i:'+(i+2)+'">'+E(p)+'</p>'}).join('')+'</div></div>'}},
+  portada:{name:'Portada con foto al lado',desc:'Título enorme a la izquierda y una foto que llena el lado derecho.',eyebrow:'',accent:'',cls:'',
+    def:function(){return {title:'Plan de\n*diciembre*',sub:'Lo que viene para la iglesia este mes',size:'l',img:null}},
+    fields:[{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'sub',t:'text',label:'Línea de abajo (opcional)'},SIZE_F,{k:'img',t:'image',label:'Foto'}],
+    render:function(d){return '<div class="pl-cover"><div class="col"><h1 class="t-mega in" style="--i:0;'+szv(d,'mega',MEGA)+'">'+R(d.title)+'</h1><div class="pl-go in" style="--i:1" aria-hidden="true"></div>'
+      +(d.sub?'<p class="t-mid in" style="--i:2">'+R(d.sub)+'</p>':'')+'</div>'+plPh(d,'img',1,'pl-side')+'</div>'}},
+  galeria:{name:'Galería de fotos',desc:'Hasta seis fotos en mosaico, con título y texto. Toca una foto en la vista previa para cambiarla.',eyebrow:'Así lo vivimos',accent:'',cls:'',
+    def:function(){return {title:'Así lo\n*vivimos*',texto:'Gracias a todos los que sirvieron y llegaron. ¡Fue una fiesta!',size:'l',img1:null,img2:null,img3:null,img4:null,img5:null,img6:null}},
+    fields:[{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'texto',t:'area',rows:3,label:'Texto (opcional)'},SIZE_F].concat([1,2,3,4,5,6].map(function(n){return {k:'img'+n,t:'image',label:'Foto '+n}})),
+    render:function(d){var ks=['img1','img2','img3','img4','img5','img6'],n=ks.filter(function(k){return d[k]}).length;
+      return '<div class="pl-gal"><div class="pl-grid n'+Math.max(n,1)+'">'+ks.map(function(k,i){return plPh(d,k,i+1)}).join('')+'</div><div class="col"><h2 class="t-title in" style="--i:0;'+szv(d,'title',TITLE)+'">'+R(d.title)+'</h2>'+(d.texto?'<p class="pl-p in" style="--i:1">'+E(d.texto)+'</p>':'')+'</div></div>'}},
+  tarjetas:{name:'Tres tarjetas con foto',desc:'Título arriba y tres fotos, cada una con su etiqueta y texto.',eyebrow:'Ministerios',accent:'',cls:'',
+    def:function(){return {title:'Sirve con *nosotros*',texto:'',items:[{t:'Alabanza',txt:'Ensayos los jueves a las 6:00 p.m.'},{t:'Taber Kids',txt:'Domingos durante el culto.'},{t:'Bienvenida',txt:'Recibimos a cada familia en la puerta.'}],size:'l',img1:null,img2:null,img3:null}},
+    fields:[{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'texto',t:'text',label:'Texto junto al título (opcional)'},{k:'items',t:'list',label:'Tarjetas (hasta 3)',itemLabel:'Tarjeta',blank:{t:'',txt:''},cols:[{k:'t',label:'Etiqueta',ph:'Alabanza'},{k:'txt',label:'Texto',ph:'Ensayos los jueves'}]},SIZE_F,
+      {k:'img1',t:'image',label:'Foto 1'},{k:'img2',t:'image',label:'Foto 2'},{k:'img3',t:'image',label:'Foto 3'}],
+    render:function(d){var it=(d.items||[]).slice(0,3);while(it.length<3)it.push({t:'',txt:''});
+      return '<div class="pl-head"><h2 class="t-title in" style="--i:0;'+szv(d,'title',TITLE)+'">'+R(d.title)+'</h2>'+(d.texto?'<p class="pl-p in" style="--i:1">'+E(d.texto)+'</p>':'')+'</div>'
+        +'<div class="pl-tri">'+it.map(function(x,i){return '<div class="pl-tc in" style="--i:'+(i+2)+'">'+plPh(d,'img'+(i+1),0)+(x.t?'<span class="pl-pill">'+E(x.t)+'</span>':'')+(x.txt?'<p>'+E(x.txt)+'</p>':'')+'</div>'}).join('')+'</div>'}},
+  dosfotos:{name:'Título y dos fotos',desc:'Título grande y texto a la izquierda; dos fotos altas a la derecha.',eyebrow:'',accent:'',cls:'',
+    def:function(){return {label:'',title:'Noche de\n*jóvenes*',texto:'Sábado a las 5:00 p.m. Trae a un amigo: hay comida, alabanza y una palabra para ti.',size:'l',img1:null,img2:null}},
+    fields:[{k:'label',t:'text',label:'Texto pequeño de arriba (opcional)'},{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'texto',t:'area',rows:3,label:'Texto'},SIZE_F,{k:'img1',t:'image',label:'Foto 1'},{k:'img2',t:'image',label:'Foto 2'}],
+    render:function(d){return '<div class="pl-two"><div class="col">'+(d.label?'<div class="t-label in" style="--i:0">'+E(d.label)+'</div>':'')+'<h1 class="t-mega in" style="--i:1;'+szv(d,'mega',MEGA)+'">'+R(d.title)+'</h1>'+(d.texto?'<p class="pl-p in" style="--i:2">'+E(d.texto)+'</p>':'')+'</div>'
+      +'<div class="pl-pair">'+plPh(d,'img1',2)+plPh(d,'img2',3)+'</div></div>'}}
+
 };
 
 /* ===== Proyecto ===== */
@@ -472,6 +512,66 @@ function initPreview(){
   pv=$('#pv');pv.innerHTML=skyHTML()+'<div class="viewport"><div class="stage" role="img" aria-label="Vista previa de la diapositiva"></div></div>';
   pvStage=$('.stage',pv);
   rt=createRuntime(pv,{lite:false});
+  phInit();
+}
+/* ===== Fotos que se tocan en la vista previa =====
+   Cada foto de una diapositiva lleva data-ph (el campo). Al tocarla queda marcada con un cuadro y asas,
+   y una barra deja cambiarla ahí mismo: subir otra, intercambiarla con otra foto de la misma diapositiva
+   o tomar una de la carpeta de fotos. Mismo gesto que en Redes. */
+var phSel=null,phUI=null;
+function phFields(s){return TYPES[s.type].fields.filter(function(f){return f.t==='image'&&!f.logo})}
+function phLabel(s,k){var f=phFields(s).filter(function(f){return f.k===k})[0];return f?f.label.replace(/\s*\(opcional\)/,''):'Foto'}
+function phEl(k){return pv&&$('.slide [data-ph="'+k+'"]',pv)}
+function phBox(b,el){if(!el){b.hidden=true;return null}var fr=phUI.fr.getBoundingClientRect(),r=el.getBoundingClientRect(),
+  x=Math.max(0,r.left-fr.left),y=Math.max(0,r.top-fr.top),w=Math.min(fr.width,r.right-fr.left)-x,hh=Math.min(fr.height,r.bottom-fr.top)-y;
+  if(w<4||hh<4){b.hidden=true;return null}b.hidden=false;b.style.left=x+'px';b.style.top=y+'px';b.style.width=w+'px';b.style.height=hh+'px';return {x:x,y:y,w:w,h:hh}}
+function phPlace(){
+  if(!phUI)return;var s=P.slides[cur];
+  if(phSel&&(!s||phSel.id!==s.id))phSel=null;
+  var r=phSel?phBox(phUI.box,phEl(phSel.k)):phBox(phUI.box,null);
+  phUI.bar.hidden=!r;if(!r){phUI.pick.hidden=true;return}
+  phUI.lab.textContent=phLabel(s,phSel.k);phUI.del.hidden=!s.d[phSel.k];
+  var fw=phUI.fr.clientWidth,fh=phUI.fr.clientHeight,bw=phUI.bar.offsetWidth||280,bh=phUI.bar.offsetHeight||40,
+    bx=Math.max(6,Math.min(fw-bw-6,r.x+r.w/2-bw/2)),by=r.y+r.h+8+bh<fh?r.y+r.h+8:r.y-bh-8>0?r.y-bh-8:r.y+r.h-bh-8;
+  phUI.bar.style.left=bx+'px';phUI.bar.style.top=by+'px';
+  if(!phUI.pick.hidden){var pw=phUI.pick.offsetWidth||300,ph2=phUI.pick.offsetHeight||200;phUI.pick.style.left=Math.max(6,Math.min(fw-pw-6,bx))+'px';phUI.pick.style.top=(by+bh+6+ph2<fh?by+bh+6:Math.max(6,by-ph2-6))+'px'}
+}
+function phSelect(k){var s=P.slides[cur];phSel=k&&s?{id:s.id,k:k}:null;if(phUI)phUI.pick.hidden=true;phPlace()}
+function phSet(k,url){var s=P.slides[cur];if(!s)return;s.d[k]=url;scheduleSave();renderAll(false)}
+function phPick(){
+  var s=P.slides[cur],k=phSel&&phSel.k,pk=phUI.pick;if(!s||!k)return;
+  if(!pk.hidden){pk.hidden=true;return}
+  pk.innerHTML='';var g=h('div',{class:'rd-pickg'});
+  g.appendChild(h('button',{type:'button',class:'rd-pickb rd-pickup',onclick:function(){phUI.input.click()}},h('b',{},'+'),h('span',{},'Subir')));
+  /* intercambiar con otra foto de esta misma diapositiva */
+  phFields(s).forEach(function(f){if(f.k===k||!s.d[f.k])return;
+    g.appendChild(h('button',{type:'button',class:'rd-pickb',title:'Intercambiar con '+f.label,'aria-label':'Intercambiar con '+f.label,onclick:function(){var a=s.d[k];s.d[k]=s.d[f.k];s.d[f.k]=a;pk.hidden=true;scheduleSave();renderAll(false)}},
+      h('img',{src:s.d[f.k],alt:''}),h('span',{},'⇄ '+f.label.replace(/\s*\(opcional\)/,'').replace(/^Foto\s*/,''))))});
+  POOL.slice(0,24).forEach(function(u,i){g.appendChild(h('button',{type:'button',class:'rd-pickb','aria-pressed':s.d[k]===u?'true':'false','aria-label':'Usar la foto '+(i+1)+' de la carpeta',onclick:function(){pk.hidden=true;phSet(k,u)}},h('img',{src:u,alt:''}),h('span',{},String(i+1))))});
+  pk.appendChild(h('span',{class:'rd-pickt'},POOL.length?'Sube una, intercambia o toma de la carpeta':'Sube una foto o intercambia'));pk.appendChild(g);
+  pk.hidden=false;phPlace();
+}
+function phInit(){
+  var fr=pv&&pv.closest('.u-frame');if(!fr||phUI)return;
+  pv.classList.add('edit');
+  var u={fr:fr};
+  u.hov=h('div',{class:'rd-hov',hidden:true,'aria-hidden':'true'});
+  u.box=h('div',{class:'rd-selbox',hidden:true,'aria-hidden':'true'},['nw','n','ne','e','se','s','sw','w'].map(function(k){return h('i',{class:'rd-hd rd-hd-'+k})}));
+  u.input=h('input',{type:'file',accept:'image/*',hidden:true});
+  u.lab=h('span',{class:'rd-selhint'},'');
+  u.del=h('button',{type:'button',class:'u-btn sm',onclick:function(){if(phSel)phSet(phSel.k,null)}},'Quitar');
+  u.bar=h('div',{class:'rd-selbar',hidden:true,role:'toolbar','aria-label':'Foto seleccionada'},h('button',{type:'button',class:'u-btn sm pri',onclick:phPick},'Cambiar foto'),u.lab,u.del,
+    h('button',{type:'button',class:'u-btn sm','aria-label':'Soltar la selección',onclick:function(){phSelect(null)}},'✕'));
+  u.pick=h('div',{class:'rd-pick',hidden:true,role:'dialog','aria-label':'Elegir foto'});
+  [u.hov,u.box,u.bar,u.pick,u.input].forEach(function(n){fr.appendChild(n)});phUI=u;
+  u.input.addEventListener('change',function(){var f=u.input.files&&u.input.files[0],k=phSel&&phSel.k;u.input.value='';u.pick.hidden=true;if(!f||!k)return;
+    if(!/^image\//.test(f.type)){toast('Ese archivo no es una imagen');return}toast('Preparando la foto…');readImage(f,false).then(function(url){phSet(k,url)},function(){toast('No se pudo abrir esa imagen')})});
+  pv.addEventListener('click',function(e){var t=e.target.closest('[data-ph]');phSelect(t&&pv.contains(t)?t.getAttribute('data-ph'):null)});
+  pv.addEventListener('mousemove',function(e){var t=e.target.closest('[data-ph]');phBox(u.hov,t&&(!phSel||t.getAttribute('data-ph')!==phSel.k)?t:null)});
+  pv.addEventListener('mouseleave',function(){u.hov.hidden=true});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&phSel)phSelect(null)});
+  window.addEventListener('resize',phPlace);
+  if(window.ResizeObserver)new ResizeObserver(phPlace).observe(fr);
 }
 function renderPreview(anim){
   var s=P.slides[cur];if(!s)return;
@@ -479,6 +579,7 @@ function renderPreview(anim){
   if(anim)pv.classList.remove('static');else pv.classList.add('static');
   pvStage.innerHTML=slideHTML(s,cur);
   rt.refresh();rt.fit();
+  if(phUI){phUI.hov.hidden=true;requestAnimationFrame(phPlace)}
   $('#count').textContent=String(cur+1).padStart(2,'0')+' / '+String(P.slides.length).padStart(2,'0');
 }
 
