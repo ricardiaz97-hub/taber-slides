@@ -289,9 +289,40 @@ function bookIndex(str){
   for(i=0;i<OSIS.length;i++){if(OSIS[i].toLowerCase()===s)return i}
   return -1;
 }
+/* Para buscar sin tener que escribir perfecto: compara con errores (jaun → Juan, slamos → Salmos) */
+function lev(a,b){if(a===b)return 0;var m=a.length,n=b.length,d=[],i,j;for(i=0;i<=m;i++)d[i]=[i];for(j=0;j<=n;j++)d[0][j]=j;
+  for(i=1;i<=m;i++)for(j=1;j<=n;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[m][n]}
+function bookKey(i){return noAcc(BOOKS[i]).replace(/\s+/g,'')}
+function bookGuesses(str){
+  var s=noAcc(str).replace(/\s+/g,'').replace(/\./g,'');
+  s=s.replace(/^(primera|primer|1ra|1a|i)(?=[a-z])/,'1').replace(/^(segunda|segundo|2da|2a|ii)(?=[a-z])/,'2').replace(/^(tercera|tercer|3ra|3a|iii)(?=[a-z])/,'3');
+  if(!s)return [];
+  var sc=[];
+  for(var i=0;i<BOOKS.length;i++){
+    var k=bookKey(i),score=99;
+    if(ALIAS[s]===i+1)score=0;
+    else if(k.indexOf(s)===0)score=1+(k.length-s.length)/40;
+    else if(OSIS[i].toLowerCase()===s)score=1;
+    else if(s.length>=3){var pre=k.slice(0,s.length),dd=pre.length===s.length?lev(s,pre):9,full=lev(s,k);var e=Math.min(dd,full);if(e<=(s.length>=5?2:1))score=2+e+Math.abs(k.length-s.length)/40}
+    else if(/^\d/.test(s)===/^\d/.test(k)&&k.indexOf(s.replace(/^\d/,''))>=0&&s.length>=2)score=4;
+    if(score<99)sc.push({i:i,s:score});
+  }
+  sc.sort(function(a,b){return a.s-b.s||a.i-b.i});
+  return sc.map(function(x){return x.i});
+}
+/* Todo lo que pudo querer decir: [{b,c,v1,v2,label}] */
+function refGuesses(q){
+  var m=/^\s*((?:[123]\s*)?[^\d:]*?)\s*(\d+)?(?:\s*[:.,\s]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/.exec(q||'');
+  if(!m||!m[1].trim())return [];
+  return bookGuesses(m[1]).slice(0,5).map(function(b){
+    var c=m[2]?+m[2]:1,v1=m[3]?+m[3]:0,v2=m[4]?+m[4]:v1;
+    return {b:b,c:c,v1:v1,v2:v2,label:BOOKS[b]+' '+c+(v1?':'+v1+(v2>v1?'-'+v2:''):'')};
+  });
+}
 function parseRef(q){
   var m=/^\s*((?:[123]\s*)?[^\d:]+?)\s*(\d+)(?:\s*[:.,\s]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/.exec(q||'');
-  if(!m)return null;var b=bookIndex(m[1]);if(b<0)return null;
+  if(!m){var g=refGuesses(q)[0];return g||null}
+  var b=bookIndex(m[1]);if(b<0){b=(bookGuesses(m[1])[0]);if(b==null)return null}
   return {b:b,c:+m[2],v1:m[3]?+m[3]:0,v2:m[4]?+m[4]:(m[3]?+m[3]:0)};
 }
 /* Lee Biblias en varios formatos: Zefania XML, OSIS, JSON, texto ("Juan 3:16 Porque…"), y .bib si viene como texto, gzip o zip */
@@ -519,7 +550,8 @@ function drawBgs(){
 function drawLiveBar(){
   if(!el.liveBar)return;
   var txt={texto:'Texto en pantalla',media:'Imagen o video',anuncios:'Anuncios',descanso:'Descanso',negro:'Negro',fondo:'Solo el fondo'}[S.show]||'';
-  el.liveBar.textContent=txt+' · '+LEVELS[(S.level||3)-1]+(isContent(S.show)?'':' · Toca una pantalla del centro o el botón otra vez para volver');
+  var lc=C.cards[C.live],what=S.show==='texto'&&lc&&lc.kind==='verso'?' · '+lc.label:S.show==='texto'&&lc&&lc.kind==='letra'?' · '+lc.label:'';
+  el.liveBar.textContent=txt+what+' · '+LEVELS[(S.level||3)-1]+(isContent(S.show)?'':' · Toca una pantalla del centro o el botón otra vez para volver');
   [].forEach.call(el.bigs.children,function(b){
     var on=b.getAttribute('data-v')===S.show,back=on&&prevContent&&(prevContent==='anuncios'?S.deck:prevContent==='media'?S.media:S.text);
     b.setAttribute('aria-pressed',on?'true':'false');
@@ -602,15 +634,23 @@ function editSong(s){
 }
 
 function libBible(b){
-  var sel=h('select',{class:'u-sel',onchange:function(e){D.set.bible=e.target.value;save()}});
-  var q=h('input',{class:'u-in',type:'search',placeholder:'Ej.: Juan 3:16-18  ·  Sal 23',value:C.ref||''});
-  var go=function(){C.ref=q.value;findPassage(q.value)};
-  q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go()}});
+  var sel=h('select',{class:'u-sel',onchange:function(e){D.set.bible=e.target.value;save();if(C.passage&&C.passage.r)showChapter(C.passage.r)}});
+  var q=h('input',{class:'u-in ts-bq',type:'search',placeholder:'Escribe: jn 3 16 · salmo 23 · romanos 8',value:'',autocomplete:'off'});
+  var sug=h('div',{class:'ts-bsug'});
+  var pick=function(g){q.value='';sug.innerHTML='';findPassage(g.label)};
+  var drawSug=function(){
+    sug.innerHTML='';var gs=refGuesses(q.value);
+    if(!q.value.trim())return;
+    if(!gs.length){sug.appendChild(h('p',{class:'ts-hint'},'No reconozco ese libro. Prueba con las primeras letras, por ejemplo «jua» o «sal».'));return}
+    gs.forEach(function(g,k){sug.appendChild(h('button',{type:'button',class:'ts-bchip'+(k===0?' top':''),onclick:function(){pick(g)}},k===0?h('small',{},'Enter ↵'):null,g.label))});
+  };
+  q.addEventListener('input',drawSug);
+  q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var g=refGuesses(q.value)[0];if(g)pick(g);else API.toast('No reconozco ese libro. Prueba con las primeras letras.')}});
   var file=h('input',{type:'file',accept:'.bib,.xml,.json,.txt,.zip,.gz,.osis',hidden:true,onchange:function(e){
     var f=e.target.files[0];if(!f)return;var name=f.name.replace(/\.[^.]+$/,'');
     API.toast('Leyendo '+f.name+'…');
     readBible(f).then(function(bb){if(bb.short)name=bb.short;bb.name=name;return IDB.put(name,bb).then(function(){bibleCache[name]=bb;D.set.bible=name;save();drawLib();var n=0;bb.books.forEach(function(x){if(x)n++});API.toast('Biblia '+name+' lista ('+n+' libros).')})})
-      .catch(function(){API.dlg('No pude leer esa Biblia',h('p',{},'El archivo "'+f.name+'" no está en un formato que yo entienda. Sirven: Zefania XML, OSIS XML, JSON, o texto con una línea por versículo ("Juan 3:16 Porque de tal manera…"). Si es un .bib de Holyrics cifrado, exporta la versión desde otro programa o descárgala en XML.'),[h('button',{class:'u-btn pri',type:'button',onclick:function(){var m=document.querySelector('.u-modal:last-child');if(m)m.remove()}},'Entendido')],true)});
+      .catch(function(){API.dlg('No pude leer esa Biblia',h('p',{},'El archivo "'+f.name+'" no está en un formato que yo entienda. Sirven: Zefania XML, OSIS XML, JSON, o texto con una línea por versículo ("Juan 3:16 Porque de tal manera…"). Si es un .bib de Holyrics cifrado, exporta la versión desde otro programa o descárgala en XML.'),[h('button',{class:'u-btn pri',type:'button',onclick:function(){var m=document.querySelector('.u-modal:last-child');if(m)m.remove()}},'Entendido')],true)})
     e.target.value=''}});
   IDB.keys().then(function(ks){
     sel.innerHTML='';
@@ -618,26 +658,82 @@ function libBible(b){
     ks.forEach(function(k){sel.appendChild(h('option',{value:k,selected:k===D.set.bible?'':null},k))});
     if(ks.length&&ks.indexOf(D.set.bible)<0){D.set.bible=ks[0];save()}
   }).catch(function(){});
-  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Versión'),sel));
-  b.appendChild(h('div',{class:'ts-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Cargar Biblia'),h('button',{class:'u-btn sm',type:'button',onclick:function(){if(!D.set.bible)return;API.ask('¿Quitar la versión '+D.set.bible+' de esta computadora?','Quitar').then(function(ok){if(!ok)return;IDB.del(D.set.bible).then(function(){delete bibleCache[D.set.bible];D.set.bible='';save();drawLib()})})}},'Quitar'),file));
-  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Buscar pasaje'),h('div',{class:'ts-row'},q,h('button',{class:'u-btn pri sm',type:'button',onclick:go},'Buscar'))));
+  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Buscar pasaje'),q,sug,
+    h('p',{class:'ts-hint'},'No hace falta escribir perfecto. Buscar no lo pasa a las pantallas: tú tocas el versículo cuando quieras.')));
+  /* Recientes */
+  var rec=(D.set.bibRecent||[]);
+  if(rec.length)b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Recientes'),h('div',{class:'ts-brec'},rec.map(function(r){return h('button',{type:'button',class:'ts-bchip',onclick:function(){findPassage(r)}},r)}))));
+  /* Elegir con toques: libro → capítulo */
+  var box=h('div',{class:'ts-bpick'});
+  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'O elige con toques'),box));
+  var drawBooks=function(){
+    box.innerHTML='';var nt=C.bnt!=null?C.bnt:true;
+    box.appendChild(h('div',{class:'ts-bseg'},h('button',{type:'button','aria-pressed':!nt?'true':'false',onclick:function(){C.bnt=false;drawBooks()}},'Antiguo T.'),h('button',{type:'button','aria-pressed':nt?'true':'false',onclick:function(){C.bnt=true;drawBooks()}},'Nuevo T.')));
+    var g=h('div',{class:'ts-bgrid'});
+    BOOKS.forEach(function(n,i){if((i>=39)!==nt)return;g.appendChild(h('button',{type:'button',class:'ts-bbk'+(C.passage&&C.passage.r&&C.passage.r.b===i?' on':''),title:n,onclick:function(){drawChapters(i)}},n))});
+    box.appendChild(g);
+  };
+  var drawChapters=function(bi){
+    box.innerHTML='';
+    box.appendChild(h('div',{class:'ts-bhd'},h('button',{type:'button',class:'u-btn sm',onclick:drawBooks},'← Libros'),h('b',{},BOOKS[bi])));
+    var g=h('div',{class:'ts-bchs'});box.appendChild(g);
+    loadBible(D.set.bible).then(function(bb){
+      var B=bb&&bb.books[bi],n=B&&B.ch?B.ch.length:0;
+      if(!n){g.appendChild(h('p',{class:'ts-hint'},bb?'Esta versión no trae ese libro.':'Primero carga una Biblia (abajo).'));return}
+      for(var c=1;c<=n;c++)(function(c){g.appendChild(h('button',{type:'button',class:'ts-bch'+(C.passage&&C.passage.r&&C.passage.r.b===bi&&C.passage.r.c===c?' on':''),onclick:function(){findPassage(BOOKS[bi]+' '+c)}},String(c)))})(c);
+    });
+  };
+  drawBooks();
+  if(C.passage)b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:function(){var vs=C.passage.verses.filter(function(v,k){return k>=C.passage.h0&&k<=C.passage.h1});vs.forEach(function(v){D.sermon.items.push({id:uid(),kind:'verso',ref:v.ref,text:v.text,ver:C.passage.ver})});save();API.toast('Pasaje agregado a Diapositivas')}},'+ Agregar este pasaje a Diapositivas'));
   b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:function(){editItem({kind:'verso',ref:'',text:''},function(it){C.item={kind:'free'};C.cards=[{kind:'verso',label:it.ref||'Versículo',text:{kind:'verso',ref:it.ref,text:it.text,ver:''}}];drawCards();goCard(0)},'Escribir un versículo a mano')}},'Escribir versículo a mano'));
-  b.appendChild(h('p',{class:'ts-hint'},'La Biblia se guarda en esta computadora. Formatos: Zefania o OSIS (XML), JSON, texto, y .bib si no está cifrado.'));
-  if(C.passage)b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:function(){C.passage.verses.forEach(function(v){D.sermon.items.push({id:uid(),kind:'verso',ref:v.ref,text:v.text,ver:C.passage.ver})});save();API.toast('Pasaje agregado a la prédica')}},'+ Agregar este pasaje a la prédica'));
+  b.appendChild(h('div',{class:'u-field ts-bver'},h('span',{class:'u-lab'},'Versión'),sel,h('div',{class:'ts-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Cargar Biblia'),h('button',{class:'u-btn sm',type:'button',onclick:function(){if(!D.set.bible)return;API.ask('¿Quitar la versión '+D.set.bible+' de esta computadora?','Quitar').then(function(ok){if(!ok)return;IDB.del(D.set.bible).then(function(){delete bibleCache[D.set.bible];D.set.bible='';save();drawLib()})})}},'Quitar'),file)));
 }
 function findPassage(q){
-  var r=parseRef(q);if(!r){API.toast('No entendí la cita. Prueba así: Juan 3:16 o Salmos 23');return}
-  loadBible(D.set.bible).then(function(bb){
-    if(!bb){API.toast('Primero carga una Biblia (botón Cargar Biblia).');return}
+  var r=parseRef(q);if(!r){API.toast('No reconozco ese libro. Prueba con las primeras letras, por ejemplo «jua» o «sal».');return Promise.resolve(false)}
+  return showChapter(r);
+}
+/* Trae el capítulo entero y resalta lo que se buscó: así se puede seguir leyendo sin volver a buscar */
+function showChapter(r){
+  return loadBible(D.set.bible).then(function(bb){
+    if(!bb){API.toast('Primero carga una Biblia (abajo, en Versión).');return false}
     var B=bb.books[r.b],ch=B&&B.ch[r.c-1];
-    if(!ch){API.toast('Esa versión no trae '+BOOKS[r.b]+' '+r.c+'.');return}
-    var v1=r.v1||1,v2=r.v1?Math.min(r.v2,ch.length):ch.length,vs=[];
-    for(var v=v1;v<=v2;v++)if(ch[v-1])vs.push({ref:BOOKS[r.b]+' '+r.c+':'+v,text:ch[v-1]});
-    if(!vs.length){API.toast('No encontré esos versículos.');return}
-    var vl=bb.short||D.set.bible;C.passage={ver:vl,verses:vs};
+    if(!ch){API.toast('Esa versión no trae '+BOOKS[r.b]+' '+r.c+'.');return false}
+    var vl=bb.short||D.set.bible,vs=[];
+    for(var v=1;v<=ch.length;v++)if(ch[v-1])vs.push({n:v,ref:BOOKS[r.b]+' '+r.c+':'+v,text:ch[v-1]});
+    if(!vs.length){API.toast('No encontré esos versículos.');return false}
+    var h0=0,h1=vs.length-1;
+    if(r.v1){h0=-1;vs.forEach(function(x,k){if(x.n>=r.v1&&h0<0)h0=k;if(x.n<=(r.v2||r.v1))h1=k});if(h0<0){h0=0;h1=vs.length-1;API.toast(BOOKS[r.b]+' '+r.c+' tiene '+ch.length+' versículos.')}}
+    C.passage={ver:vl,verses:vs,r:{b:r.b,c:r.c,v1:r.v1,v2:r.v2},h0:h0,h1:h1,nch:B.ch.length};
     C.item={kind:'bible'};
-    C.cards=vs.map(function(x){return {kind:'verso',label:x.ref,text:{kind:'verso',ref:x.ref,text:x.text,ver:vl}}});
-    C.live=-1;drawCards();drawLib();
+    C.cards=vs.map(function(x,k){return {kind:'verso',label:x.ref,n:x.n,hit:r.v1&&k>=h0&&k<=h1,text:{kind:'verso',ref:x.ref,text:x.text,ver:vl}}});
+    C.live=-1;C.tab='biblia';
+    var lab=BOOKS[r.b]+' '+r.c+(r.v1?':'+r.v1+((r.v2||r.v1)>r.v1?'-'+r.v2:''):'');
+    var rec=(D.set.bibRecent||[]).filter(function(x){return x!==lab});rec.unshift(lab);D.set.bibRecent=rec.slice(0,8);save();
+    drawCards();drawLib();
+    setTimeout(function(){var t=el.mid&&el.mid.querySelectorAll('.ts-cardbtn')[h0];if(t&&r.v1)t.scrollIntoView({block:'center',behavior:'smooth'})},60);
+    return true;
+  });
+}
+/* Encabezado grande de la Biblia: en qué capítulo estamos, qué versículo está en vivo y cómo moverse */
+function bibleHead(){
+  var P=C.passage,r=P.r,lc=C.cards[C.live],liveN=lc&&lc.kind==='verso'&&S.show==='texto'?lc.n:0;
+  var hitTxt=r.v1?'Buscaste '+BOOKS[r.b]+' '+r.c+':'+r.v1+((r.v2||r.v1)>r.v1?'-'+r.v2:''):'Capítulo completo';
+  return h('div',{class:'ts-bhead'},
+    h('div',{class:'ts-bhl'},
+      h('span',{class:'ts-bver2'},P.ver||''),
+      h('h2',{},BOOKS[r.b]+' ',h('span',{},String(r.c))),
+      h('p',{},hitTxt+' · '+P.verses.length+' versículos')),
+    h('div',{class:'ts-bnow'+(liveN?' on':'')},h('small',{},'En pantalla'),h('b',{},liveN?'Versículo '+liveN:'Nada todavía'),h('small',{},liveN?'← → para moverte':'Toca un versículo')),
+    h('div',{class:'ts-bnav'},
+      h('button',{class:'u-btn sm',type:'button',onclick:function(){chapterStep(-1)}},'← Capítulo '+(r.c>1?r.c-1:'anterior')),
+      h('button',{class:'u-btn sm',type:'button',onclick:function(){chapterStep(1)}},'Capítulo '+(r.c<P.nch?r.c+1:'siguiente')+' →')));
+}
+function chapterStep(d){
+  var P=C.passage;if(!P||!P.r)return;var b=P.r.b,c=P.r.c+d;
+  loadBible(D.set.bible).then(function(bb){
+    if(c<1){b--;if(b<0)return;c=bb.books[b]?bb.books[b].ch.length:1}
+    else if(c>P.nch){b++;c=1;if(b>=BOOKS.length)return}
+    showChapter({b:b,c:c,v1:0,v2:0});
   });
 }
 
@@ -873,7 +969,7 @@ Link.onArpa=function(c){
     S.text={kind:'letra',lines:lines.map(String)};S.textRev++;if(c.level>=1&&c.level<=6)S.level=+c.level;
     if(isContent(S.show))prevContent=S.show;S.show='texto';prevContent='texto';C.live=-1;push();
   }
-  else if(k==='bible'){if(c.ref){C.tab='biblia';C.ref=c.ref;findPassage(c.ref);if(c.live!==false)setTimeout(function(){if(C.item&&C.item.kind==='bible')goCard(0)},300)}}
+  else if(k==='bible'){if(c.ref){C.tab='biblia';C.ref=c.ref;findPassage(c.ref);if(c.live!==false)setTimeout(function(){if(C.item&&C.item.kind==='bible')goCard(C.passage?C.passage.h0:0)},300)}}
   else if(k==='media'){
     var all=mediaAll(),m=all.filter(function(x){return c.id&&x.id===c.id||c.url&&x.url===c.url})[0]||all.filter(function(x){return c.name&&x.name===c.name})[0];
     if(!m){API.toast('Arpa pidió un archivo que no está en Taber.');return}
@@ -887,7 +983,7 @@ Link.onArpa=function(c){
 /* ---------- Centro: pantallas del elemento elegido ---------- */
 function drawCards(soft){
   var M=el.mid;if(!M)return;
-  if(soft&&M.querySelector('.ts-cards')){[].forEach.call(M.querySelectorAll('.ts-cardbtn'),function(b,i){b.classList.toggle('live',i===C.live&&S.show!=='fondo')});drawTransport();return}
+  if(soft&&M.querySelector('.ts-cards')){[].forEach.call(M.querySelectorAll('.ts-cardbtn'),function(b,i){b.classList.toggle('live',i===C.live&&S.show!=='fondo')});var bh=M.querySelector('.ts-bhead');if(bh&&C.item&&C.item.kind==='bible'&&C.passage)bh.parentNode.replaceChild(bibleHead(),bh);drawTransport();return}
   M.innerHTML='';
   var title='',acts=[];
   if(!C.item){
@@ -896,11 +992,12 @@ function drawCards(soft){
     return;
   }
   if(C.item.kind==='song'){var s=C.item.song;title=s.title;acts.push(h('button',{class:'u-btn sm',type:'button',onclick:function(){editSong(s)}},'Editar letra'))}
-  else if(C.item.kind==='bible'||C.item.kind==='free')title=C.cards.length?(C.cards[0].label+(C.cards.length>1?' – '+C.cards[C.cards.length-1].label.split(':').pop():'')):'Biblia';
+  else if(C.item.kind==='free')title=C.cards.length?C.cards[0].label:'Biblia';
+  else if(C.item.kind==='bible'&&C.passage){M.appendChild(bibleHead());title=null}
   else if(C.item.kind==='sermon')title=D.sermon.title||'Prédica';
   else if(C.item.kind==='deck')title='Anuncios';
   else if(C.item.kind==='media')title='Imágenes y videos';
-  M.appendChild(h('div',{class:'ts-midhd'},h('h2',{},title),acts));
+  if(title!==null)M.appendChild(h('div',{class:'ts-midhd'},h('h2',{},title),acts));
   var grid=h('div',{class:'ts-cards'});
   var lastSec=-1;
   C.cards.forEach(function(c,i){
@@ -912,12 +1009,13 @@ function drawCards(soft){
     }
     var body;
     if(c.kind==='letra')body=h('span',{class:'tx'},c.lines.join('\n').replace(/\*/g,''));
+    else if(c.kind==='verso'&&c.n)body=h('span',{class:'tx ts-vtx'},h('b',{class:'ts-vn'},String(c.n)),String(c.text.text).replace(/\*/g,''));
     else if(c.kind==='verso')body=h('span',{class:'tx'},h('b',{},c.label),'\n'+String(c.text.text).replace(/\*/g,''));
     else if(c.kind==='predica'){var t=c.text;body=t.kind==='imagen'?h('img',{src:t.src,alt:''}):h('span',{class:'tx'},h('b',{},ITEM_NAMES[c.item.kind]),'\n'+(t.title||t.text||'').replace(/\*/g,'')+(t.ref?'\n'+t.ref:''))}
     else if(c.kind==='anuncio'&&c.thumb){body=h('span',{class:'ts-thumb'});body.innerHTML=c.thumb;}
     else if(c.kind==='media')body=mediaThumb(c.m);
     else body=h('span',{class:'tx'},c.label);
-    var cb=h('button',{type:'button',class:'ts-cardbtn'+(c.kind==='anuncio'||c.kind==='media'?' anu':'')+(i===C.live&&S.show!=='fondo'?' live':''),title:c.label,onclick:function(){goCard(i)}},body);
+    var cb=h('button',{type:'button',class:'ts-cardbtn'+(c.kind==='anuncio'||c.kind==='media'?' anu':'')+(c.kind==='verso'&&c.n?' ts-vcard':'')+(c.hit?' hit':'')+(i===C.live&&S.show!=='fondo'?' live':''),title:c.label,onclick:function(){goCard(i)}},body);
     if(c.kind==='anuncio')cb.appendChild(h('span',{class:'ts-anum'},String(i+1)));
     grid.appendChild(cb);
   });
