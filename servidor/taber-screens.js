@@ -6,12 +6,105 @@
    - http://localhost:7777/obs      → Fuente de navegador en OBS (letras con fondo transparente)
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
+/* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
+const TABER_SERVER_V=3;
+
+/* ===== El programa también se actualiza solo =====
+   Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
+   y lo guarda junto al programa como programa-actualizado.js. Si es válido, arranca con ese en vez del
+   que viene dentro de TaberScreens.exe. Así ya no hay que reemplazar el .exe cuando cambia el servidor.
+   - Sin internet: usa el último que se descargó (o el de adentro).
+   - Si el descargado no compila en Node 12 o falla al arrancar, se anota y se usa el de adentro.
+   - TABER_NO_SELF_UPDATE=1 lo apaga. */
+function boot(){
+  const fs=require('fs'),path=require('path'),https=require('https'),http=require('http'),vm=require('vm'),crypto=require('crypto');
+  const DIR=process.env.TABER_DATA_DIR||(process.pkg?path.dirname(process.execPath):path.join(__dirname,'..'));
+  process.env.TABER_DATA_DIR=DIR;
+  const FILE=path.join(DIR,'programa-actualizado.js'),BAD=path.join(DIR,'programa-fallo.txt');
+  const base=process.env.TABER_UPDATE_URL||'https://taber-slides.vercel.app/';
+  const URL_JS=process.env.TABER_SERVER_URL||(base.replace(/\/+$/,'')+'/servidor/taber-screens.js');
+  const sha=function(t){return crypto.createHash('sha1').update(t).digest('hex')};
+  const verOf=function(t){const m=/TABER_SERVER_V=(\d+)/.exec(t);return m?+m[1]:0};
+  const valid=function(t){
+    if(!t||t.length<5000||t.indexOf('function runServer')<0||!verOf(t))return false;
+    try{new vm.Script(t,{filename:'programa-actualizado.js'});return true}catch(e){return false}
+  };
+  const get=function(url,hops){return new Promise(function(res,rej){
+    const req=(url.indexOf('https:')===0?https:http).get(url,{timeout:8000,headers:{'User-Agent':'TaberScreens','Cache-Control':'no-cache'}},function(r){
+      if(r.statusCode>=300&&r.statusCode<400&&r.headers.location&&(hops||0)<4){r.resume();return res(get(new URL(r.headers.location,url).toString(),(hops||0)+1))}
+      if(r.statusCode!==200){r.resume();return rej(new Error('HTTP '+r.statusCode))}
+      const ch=[];r.on('data',function(d){ch.push(d)});r.on('end',function(){res(Buffer.concat(ch).toString('utf8'))});r.on('error',rej);
+    });
+    req.on('timeout',function(){req.destroy(new Error('sin respuesta'))});req.on('error',rej);
+  })};
+  const read=function(f){try{return fs.readFileSync(f,'utf8')}catch(e){return null}};
+  /* Descarga y guarda la versión más nueva (también se usa cada hora desde el servidor) */
+  global.TABER_FETCH_SERVER=function(){
+    if(process.env.TABER_NO_SELF_UPDATE)return Promise.resolve({ok:false,msg:'apagado'});
+    return get(URL_JS).then(function(t){
+      if(!valid(t))throw new Error('el archivo descargado no es válido');
+      const cur=read(FILE);if(cur===t)return {ok:true,changed:false,v:verOf(t)};
+      const tmp=FILE+'.tmp';fs.writeFileSync(tmp,t,'utf8');fs.renameSync(tmp,FILE);
+      return {ok:true,changed:true,v:verOf(t)};
+    }).catch(function(e){return {ok:false,msg:e.message}});
+  };
+  const runOwn=function(why){global.TABER_SERVER_INFO={v:TABER_SERVER_V,running:'incluido',bundledV:TABER_SERVER_V,why:why||''};runServer()};
+  if(process.env.TABER_NO_SELF_UPDATE)return runOwn('apagado');
+  console.log('\n   Revisando si hay versión nueva del programa…');
+  global.TABER_FETCH_SERVER().then(function(r){
+    const t=read(FILE);
+    if(!t)return runOwn(r.ok?'':'sin internet');
+    const v=verOf(t),h=sha(t);
+    if(!valid(t))return runOwn('el guardado no es válido');
+    if(v<TABER_SERVER_V)return runOwn('el de adentro es más nuevo');
+    if((read(BAD)||'').trim()===h){console.log('   La versión '+v+' del programa falló antes; se usa la que viene incluida.');return runOwn('la descargada falló antes')}
+    /* Si la versión descargada truena al arrancar (o en el primer par de minutos), se anota para no volver
+       a usarla y el programa se vuelve a abrir solo con la versión incluida. Las pantallas se reconectan solas. */
+    let fallback=false;
+    const relaunch=function(e){
+      console.error(e);
+      if(fallback)return;fallback=true;
+      try{fs.writeFileSync(BAD,h)}catch(x){}
+      console.log('\n   La versión nueva del programa falló. Se abre de nuevo con la versión incluida…\n');
+      const go=function(){
+        const args=process.pkg?process.argv.slice(2):process.argv.slice(1);
+        const env=Object.assign({},process.env,{TABER_NO_SELF_UPDATE:'1',NO_BROWSER:'1'});
+        const ch=require('child_process').spawn(process.execPath,args,{stdio:'inherit',env:env});
+        ch.on('exit',function(c){process.exit(c||0)});
+        ch.on('error',function(){process.exit(1)});
+      };
+      const srv=global.TABER_HTTP;
+      if(srv&&srv.listening){try{if(global.TABER_CLIENTS)global.TABER_CLIENTS.forEach(function(c){try{c.res.end()}catch(x){}})}catch(x){}
+        let done=false;const once=function(){if(!done){done=true;go()}};srv.close(once);setTimeout(once,3000)}
+      else go();
+    };
+    const t0=Date.now();
+    process.on('uncaughtException',function(e){
+      if(Date.now()-t0<3*60*1000)return relaunch(e);
+      console.error(e);process.exit(1);
+    });
+    global.TABER_SERVER_INFO={v:v,running:'actualizado',bundledV:TABER_SERVER_V,changed:!!r.changed};
+    if(r.changed)console.log('   ✓ El programa se actualizó solo (versión '+v+').');
+    global.TABER_INNER=true;
+    try{
+      const Module=require('module');const m=new Module(FILE,module);m.filename=FILE;m.paths=[];
+      m._compile(t,FILE);
+    }catch(e){relaunch(e)}
+  });
+}
+if(global.TABER_INNER)runServer();
+else boot();
+
+function runServer(){
 const http=require('http'),https=require('https'),crypto=require('crypto'),fs=require('fs'),path=require('path'),os=require('os'),{exec}=require('child_process');
+const SERVER_INFO=global.TABER_SERVER_INFO||{v:TABER_SERVER_V,running:'incluido',bundledV:TABER_SERVER_V};
 
 const PORT=+(process.env.PORT||process.argv[2]||7777);
+/* Carpeta del programa (junto al .exe). La pone boot(); también vale si se corre este archivo suelto. */
+const DATA_DIR=process.env.TABER_DATA_DIR||(process.pkg?path.dirname(process.execPath):path.join(__dirname,'..'));
 /* Busca index.html: junto al programa (para actualizar sin reconstruir), o el que viene adentro */
 function findIndex(){
-  const near=[path.join(path.dirname(process.execPath),'index.html'),path.join(process.cwd(),'index.html'),path.join(__dirname,'..','index.html'),path.join(__dirname,'index.html')];
+  const near=[path.join(DATA_DIR,'index.html'),path.join(path.dirname(process.execPath),'index.html'),path.join(process.cwd(),'index.html'),path.join(__dirname,'..','index.html'),path.join(__dirname,'index.html')];
   for(const p of near){try{if(fs.statSync(p).isFile())return p}catch(e){}}
   return null;
 }
@@ -51,7 +144,7 @@ function checkUpdate(){
 
 /* Biblias en el formato de Arpa: carpeta "biblia" junto al programa (copiada de Stageline/utilities/biblia) */
 function findBibleDir(){
-  const near=[path.join(path.dirname(process.execPath),'biblia'),path.join(process.cwd(),'biblia'),path.join(__dirname,'..','biblia'),path.join(__dirname,'biblia')];
+  const near=[path.join(DATA_DIR,'biblia'),path.join(path.dirname(process.execPath),'biblia'),path.join(process.cwd(),'biblia'),path.join(__dirname,'..','biblia'),path.join(__dirname,'biblia')];
   for(const p of near){try{if(fs.statSync(p).isDirectory())return p}catch(e){}}
   return null;
 }
@@ -68,7 +161,6 @@ if(!INDEX){console.error('No encontré index.html. Pon este programa en la misma
 let state=null,deck='',deckType='text/html; charset=utf-8';
 /* Canciones, prédica y ajustes: se guardan en biblioteca.json, en la misma carpeta del programa.
    Así no se pierden aunque se borre el navegador, y cualquiera puede añadir canciones. */
-const DATA_DIR=process.pkg?path.dirname(process.execPath):path.join(__dirname,'..');
 const LIB=path.join(DATA_DIR,'biblioteca.json');
 function saveLib(buf){
   JSON.parse(buf.toString('utf8'));
@@ -92,7 +184,7 @@ function loadMediaDir(){
 function safeName(n){return String(n||'archivo').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(-80)||'archivo'}
 /* Reloj común: los videos se sincronizan con la hora de este servidor (Arpa y las pantallas la piden con /api/time) */
 let sync=null;
-const clients=new Set();
+const clients=new Set();global.TABER_CLIENTS=clients;
 
 function ips(){
   const out=[];const nets=os.networkInterfaces();
@@ -126,7 +218,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&(p==='/'||p==='/index.html'||p==='/pantalla'||p==='/obs'||p==='/consola')){
       return send(res,200,fs.readFileSync(INDEX),'text/html; charset=utf-8');
     }
-    if(p==='/api/info')return send(res,200,JSON.stringify({app:'taber-screens',v:2,port:PORT,ips:ips(),screens:screens(),host:os.hostname(),update:updateInfo}),'application/json');
+    if(p==='/api/info')return send(res,200,JSON.stringify({app:'taber-screens',v:SERVER_INFO.v,server:SERVER_INFO,port:PORT,ips:ips(),screens:screens(),host:os.hostname(),update:updateInfo}),'application/json');
     if(p==='/api/events'){
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive','Access-Control-Allow-Origin':'*','X-Accel-Buffering':'no'});
       res.write('retry: 1500\n\n');
@@ -139,7 +231,7 @@ const server=http.createServer(async(req,res)=>{
       return;
     }
     if(p==='/canciones-arpa.json'){
-      for(const d of [path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..'),__dirname]){const f=path.join(d,'canciones-arpa.json');if(fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8')}
+      for(const d of [DATA_DIR,path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..'),__dirname]){const f=path.join(d,'canciones-arpa.json');if(fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8')}
       return send(res,404,'No existe');
     }
     if(p==='/api/biblioteca'&&req.method==='GET'){
@@ -207,6 +299,7 @@ const server=http.createServer(async(req,res)=>{
     send(res,404,'No existe');
   }catch(e){send(res,400,'Error: '+e.message)}
 });
+global.TABER_HTTP=server;
 setInterval(()=>{for(const c of clients){try{c.res.write(': ping\n\n')}catch(e){}}},15000);
 
 server.on('error',e=>{
@@ -237,4 +330,7 @@ server.listen(PORT,'0.0.0.0',()=>{
   const t0=Date.now();
   checkUpdate().then(()=>{console.log('   '+updateInfo.msg+'\n');if(!process.env.NO_BROWSER)openBrowser()});
   setInterval(checkUpdate,60*60*1000);
+  /* Cada hora también baja el programa nuevo, si lo hay. No se cambia a mitad del culto: se usa al volver a abrir. */
+  setInterval(()=>{if(global.TABER_FETCH_SERVER)global.TABER_FETCH_SERVER().then(r=>{if(r.changed){SERVER_INFO.pending=r.v;console.log('   ✓ Hay una versión nueva del programa ('+r.v+'). Se usará al volver a abrir Taber Screens.')}})},60*60*1000);
 });
+}
