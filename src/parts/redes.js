@@ -1158,6 +1158,7 @@ var RD=(function(){
     [].forEach.call(el.mode.children,function(b){b.setAttribute('aria-selected',b.getAttribute('data-k')===(isCar()?'carrusel':'una')?'true':'false')});
     el.dl1.textContent=isCar()?'Descargar carrusel ('+car().slides.length+')':'Descargar PNG';el.dl2.hidden=isCar();el.tools.hidden=isCar();
     el.size.textContent=FMT[S.fmt].size+(sty()==='permanecemos'&&look().destello?' · con Destello':'');
+    drawStrip();
   }
   function sizeSec(){
     var k=kOf();
@@ -1170,57 +1171,115 @@ var RD=(function(){
       h('p',{class:'u-help'},'Vale para todas las fotos. Piensa en cómo se ve en el celular: si dudas, más grande.'),
       h('button',{class:'u-btn sm',type:'button',onclick:function(){S.k=null;save();drawSide();later(0)}},'Tamaños recomendados')];
   }
-  function drawSide(){
-    var b=el.side,keep=b.scrollTop;b.innerHTML='';
-    b.appendChild(h('h2',{class:'u-h'},'Lenguaje de diseño'));
-    b.appendChild(h('div',{class:'rd-styles',role:'radiogroup','aria-label':'Lenguaje de diseño'},Object.keys(STY).map(function(k){var T=STY[k];
+  /* ---------- Estudio estilo Canva: barra de íconos, panel que se abre y tira de páginas ---------- */
+  var IC={
+    diseno:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    slides:'<rect x="3" y="7" width="12" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/>',
+    texto:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    fotos:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>',
+    elementos:'<circle cx="8" cy="8" r="4"/><path d="M14 20l3.5-6 3.5 6z"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M15 4h5v5h-5z"/>',
+    estilo:'<path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/>',
+    tamano:'<path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>'};
+  var PANES={diseno:'Diseño',slides:'Slides',texto:'Texto',fotos:'Fotos',elementos:'Elementos',estilo:'Estilo',tamano:'Tamaño'};
+  var pane='diseno';
+  function panesNow(){return isCar()?['diseno','slides','texto','fotos','estilo','tamano']:['diseno','texto','fotos','elementos','estilo','tamano']}
+  function ico(k){var sp=document.createElement('span');sp.className='cv-ic';sp.setAttribute('aria-hidden','true');sp.innerHTML='<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';return sp}
+  function drawRail(){
+    var list=panesNow();if(list.indexOf(pane)<0)pane='diseno';
+    var on=carFocus>=0&&isCar()?'slides':pane;
+    el.rail.innerHTML='';
+    list.forEach(function(k){
+      el.rail.appendChild(h('button',{type:'button',class:'cv-ri','aria-current':k===on?'true':'false',onclick:function(){
+        if(carFocus>=0&&isCar()){carFocus=-1;later(0)}
+        pane=k;drawSide();el.side.scrollTop=0}},ico(k),h('span',{},PANES[k])));
+    });
+  }
+  function estiloSec(){
+    var out=[h('h2',{class:'u-h'},'Lenguaje de diseño')];
+    out.push(h('div',{class:'rd-styles',role:'radiogroup','aria-label':'Lenguaje de diseño'},Object.keys(STY).map(function(k){var T=STY[k];
       return h('button',{type:'button',role:'radio',class:'rd-sty','aria-checked':k===sty()?'true':'false',onclick:function(){S.style=k;save();bakeCache={};drawSide();drawFmt();later(0);if(window.TS_syncTheme)TS_syncTheme(k,'redes')}},
         h('span',{class:'rd-sw','aria-hidden':'true'},T.sw.map(function(c){return h('i',{style:'background:'+c})})),h('b',{},T.name),h('span',{},T.desc))})));
-    (isCar()?[carSec(),sizeSec()]:[presetSec(),gfxSec(),textSec(),sizeSec()]).forEach(function(list){list.forEach(function(n){if(n)b.appendChild(n)})});
     if(sty()!=='permanecemos'){
-      b.appendChild(h('h2',{class:'u-h'},'Fotos'));
-      b.appendChild(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':sty()==='firmes'?'En Firmes en Jesús las fotos van sin filtro: la sombra azul marino, la luz azul eléctrico y el logo de los 50 años hacen el resto.':'En Vidrio estelar las fotos van sin filtro, como en las diapositivas. La sombra y el brillo naranja hacen el resto.'));
-      b.scrollTop=keep;return;
+      out.push(h('h2',{class:'u-h'},'Fotos'));
+      out.push(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':sty()==='firmes'?'En Firmes en Jesús las fotos van sin filtro: la sombra azul marino, la luz azul eléctrico y el logo de los 50 años hacen el resto.':'En Vidrio estelar las fotos van sin filtro, como en las diapositivas. La sombra y el brillo naranja hacen el resto.'));
+      return out;
     }
-    b.appendChild(h('h2',{class:'u-h'},'Cine Verde'));
-    b.appendChild(lutBox());
-    b.appendChild(slider('lut','LUT',1,'60 % es el valor del manual.'));
-    b.appendChild(slider('verde','Toque verde',1,'35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'));
-    b.appendChild(h('h2',{class:'u-h'},'Destello'));
-    b.appendChild(h('label',{class:'u-chk',for:'rd-dest'},h('input',{type:'checkbox',id:'rd-dest',checked:look().destello,onchange:function(e){S.pmLook=S.pmLook||{};S.pmLook.destello=e.target.checked;save();drawFmt();later(0)}}),'Aplicar Destello'));
-    b.appendChild(slider('bloom','Bloom'));
-    b.appendChild(slider('estela','Estela'));
-    b.appendChild(slider('prisma','Prisma'));
-    b.appendChild(slider('ca','Aberración cromática'));
-    b.appendChild(slider('grano','Grano'));
-    b.appendChild(h('button',{class:'u-btn sm',type:'button',onclick:function(){S.pmLook={};save();drawSide();drawFmt();later(0)}},'Volver a los valores del manual'));
-    b.scrollTop=keep;
+    out.push(h('h2',{class:'u-h'},'Cine Verde'));
+    out.push(lutBox());
+    out.push(slider('lut','LUT',1,'60 % es el valor del manual.'));
+    out.push(slider('verde','Toque verde',1,'35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'));
+    out.push(h('h2',{class:'u-h'},'Destello'));
+    out.push(h('label',{class:'u-chk',for:'rd-dest'},h('input',{type:'checkbox',id:'rd-dest',checked:look().destello,onchange:function(e){S.pmLook=S.pmLook||{};S.pmLook.destello=e.target.checked;save();drawFmt();later(0)}}),'Aplicar Destello'));
+    ['bloom','estela','prisma','ca','grano'].forEach(function(k){out.push(slider(k,{bloom:'Bloom',estela:'Estela',prisma:'Prisma',ca:'Aberración cromática',grano:'Grano'}[k]))});
+    out.push(h('button',{class:'u-btn sm',type:'button',onclick:function(){S.pmLook={};save();drawSide();drawFmt();later(0)}},'Volver a los valores del manual'));
+    return out;
+  }
+  function fotosSec(){
+    var out=[h('button',{class:'u-btn pri cv-wide',type:'button',onclick:function(){el.file.click()}},'+ Subir fotos'),
+      h('p',{class:'u-help'},'Se reducen solas y solo viven mientras la app está abierta. Cada foto guarda su propio diseño.')];
+    if(isCar()){out.push(h('h2',{class:'u-h'},'Tus fotos'));out.push(el.thumbs);out.push(h('p',{class:'u-help'},'Se reparten solas en los slides, en este orden.'))}
+    else{out.push(h('p',{class:'u-help'},photos.length?'Tus fotos están abajo, en la tira de páginas. Toca una para trabajarla.':'Cuando subas fotos aparecen abajo, como páginas.'));out.push(el.focus)}
+    return out;
+  }
+  /* parte el panel del carrusel en Diseño, Slides y Texto */
+  function carPart(k){
+    var all=carSec(),parts={diseno:[],slides:[],texto:[]},cur='diseno';
+    all.forEach(function(n){if(!n)return;if(n.tagName==='H2'){var t=n.textContent;if(t==='Slides')cur='slides';else if(t==='Texto')cur='texto'}parts[cur].push(n)});
+    return parts[k];
+  }
+  function drawSide(){
+    var b=el.side,keep=b.scrollTop,focus=isCar()&&carFocus>=0&&carFocus<car().slides.length;b.innerHTML='';
+    drawRail();
+    var nodes,title;
+    if(focus){nodes=slideSec(carFocus);title='Slide '+(carFocus+1)}
+    else{
+      title=PANES[pane];
+      nodes=pane==='estilo'?estiloSec():pane==='tamano'?sizeSec():pane==='fotos'?fotosSec():
+        isCar()?carPart(pane):pane==='texto'?textSec():pane==='elementos'?gfxSec():presetSec();
+    }
+    nodes=(nodes||[]).filter(Boolean);
+    if(nodes[0]&&nodes[0].tagName==='H2')nodes.shift();
+    b.appendChild(h('h2',{class:'cv-ptitle'},title));
+    nodes.forEach(function(n){b.appendChild(n)});
+    b.scrollTop=keep;drawStrip();
+  }
+  /* tira de abajo: las fotos (una imagen) o los slides (carrusel) */
+  function drawStrip(){
+    if(!el.strip)return;var st=el.strip;st.innerHTML='';
+    if(!isCar()){
+      st.appendChild(el.thumbs);
+      st.appendChild(h('button',{type:'button',class:'cv-add',onclick:function(){el.file.click()}},h('b',{'aria-hidden':'true'},'+'),h('span',{},photos.length?'Más fotos':'Subir fotos')));
+      return;
+    }
+    var C=car();
+    st.appendChild(h('button',{type:'button',class:'cv-chip cv-all','aria-current':carFocus<0?'true':'false',onclick:function(){if(carFocus>=0)closeSlide()}},h('b',{},'Todo'),h('span',{},C.slides.length+' slides')));
+    C.slides.forEach(function(sl,i){
+      st.appendChild(h('button',{type:'button',class:'cv-chip','aria-current':carFocus===i?'true':'false','aria-label':'Editar slide '+(i+1)+': '+STYPES[sl.t].name,onclick:function(){openSlide(i)}},h('b',{},String(i+1)),h('span',{},STYPES[sl.t].name)));
+    });
+    st.appendChild(h('button',{type:'button',class:'cv-add',onclick:function(){if(carFocus>=0){carFocus=-1;later(0)}pane='slides';drawSide();el.side.scrollTop=el.side.scrollHeight}},h('b',{'aria-hidden':'true'},'+'),h('span',{},'Slide')));
   }
   function build(){
     var wrap=h('section',{class:'rd-studio',id:'rdStudio',hidden:true,'aria-label':'Redes'});
-    var file=h('input',{type:'file',accept:'image/*',multiple:true,hidden:true,onchange:function(e){addFiles(e.target.files);e.target.value=''}});
+    el.file=h('input',{type:'file',accept:'image/*',multiple:true,hidden:true,onchange:function(e){addFiles(e.target.files);e.target.value=''}});
     el.fmt=h('div',{class:'ts-seg rd-fmt',role:'tablist','aria-label':'Formato'},Object.keys(FMT).map(function(k){return h('button',{type:'button',role:'tab','data-f':k,onclick:function(){S.fmt=k;save();drawFmt();later(0)}},FMT[k].name)}));
-    el.size=h('p',{class:'u-help'});
-    el.mode=h('div',{class:'ts-seg rd-fmt',role:'tablist','aria-label':'Qué hacer'},[['una','Una imagen'],['carrusel','Carrusel']].map(function(m){return h('button',{type:'button',role:'tab','data-k':m[0],onclick:function(){S.mode=m[0];carFocus=-1;save();drawFmt();drawSide();later(0)}},m[1])}));
+    el.size=h('span',{class:'u-help rd-size'});
+    el.mode=h('div',{class:'ts-seg rd-fmt rd-mode',role:'tablist','aria-label':'Qué hacer'},[['una','Una imagen'],['carrusel','Carrusel']].map(function(m){return h('button',{type:'button',role:'tab','data-k':m[0],onclick:function(){S.mode=m[0];carFocus=-1;save();drawFmt();drawSide();later(0)}},m[1])}));
     el.thumbs=h('div',{class:'rd-thumbs'});el.focus=h('div',{});
-    var left=h('aside',{class:'u-box rd-left'},
-      h('h2',{class:'u-h'},'Hacer'),el.mode,
-      h('h2',{class:'u-h'},'Formato'),el.fmt,el.size,
-      h('h2',{class:'u-h'},'Fotos'),file,h('button',{class:'u-btn pri',type:'button',onclick:function(){file.click()}},'+ Elegir fotos'),
-      h('p',{class:'u-help'},'Se reducen solas y solo viven mientras la app está abierta. Cada foto guarda su propio diseño.'),el.thumbs,el.focus);
+    el.rail=h('nav',{class:'cv-rail','aria-label':'Herramientas'});
     el.cv=h('canvas',{class:'rd-cv','aria-label':'Vista previa: arrastra para mover la foto'});
     el.zv=h('output',{class:'rd-zv'},'—');el.state=h('div',{class:'u-status',role:'status','aria-live':'polite'});
-    var mid=h('main',{class:'rd-mid'},h('div',{class:'rd-frame'},el.cv),
-      el.tools=h('div',{class:'rd-tools'},h('span',{class:'rd-hint'},'Arrastra la foto para moverla'),
-        h('div',{class:'rd-zoom'},h('button',{class:'u-btn sm',type:'button','aria-label':'Alejar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)/1.15,true)}},'−'),el.zv,
-          h('button',{class:'u-btn sm',type:'button','aria-label':'Acercar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)*1.15,true)}},'+'),
-          h('button',{class:'u-btn sm',type:'button',onclick:function(){var p=photos[cur];if(!p)return;p.zoom=1;p.fx=.5;p.fy=.42;drawZoom();drawFocus();later(0)}},'Centrar'))),
-      el.state,
-      h('div',{class:'rd-row'},
-        el.dl1=h('button',{class:'u-btn pri',type:'button',onclick:function(){if(isCar()){API.toast('Preparando el carrusel en alta…');downloadCar().then(function(n){API.toast('Listo: '+n+' imágenes del carrusel')});return}if(!photos.length&&!PRESETS[presetOf(item())].noPhoto){API.toast('Primero elige una foto (o usa el diseño «Degradado», que no la necesita).');return}API.toast('Preparando la imagen en alta…');download().then(function(){API.toast('Listo: imagen descargada')})}},'Descargar PNG'),
-        el.dl2=h('button',{class:'u-btn',type:'button',onclick:function(){if(photos.length<2){API.toast('Esto es para cuando eliges varias fotos.');return}API.toast('Preparando '+photos.length+' imágenes…');photos.reduce(function(pr,_,i){return pr.then(function(){return download(i)})},Promise.resolve()).then(function(){API.toast('Listo: '+photos.length+' imágenes descargadas')})}},'Descargar todas')));
-    el.side=h('aside',{class:'u-box rd-side'});
-    wrap.appendChild(left);wrap.appendChild(mid);wrap.appendChild(el.side);
+    el.dl1=h('button',{class:'u-btn pri',type:'button',onclick:function(){if(isCar()){API.toast('Preparando el carrusel en alta…');downloadCar().then(function(n){API.toast('Listo: '+n+' imágenes del carrusel')});return}if(!photos.length&&!PRESETS[presetOf(item())].noPhoto){API.toast('Primero elige una foto (o usa el diseño «Degradado», que no la necesita).');return}API.toast('Preparando la imagen en alta…');download().then(function(){API.toast('Listo: imagen descargada')})}},'Descargar PNG');
+    el.dl2=h('button',{class:'u-btn',type:'button',onclick:function(){if(photos.length<2){API.toast('Esto es para cuando eliges varias fotos.');return}API.toast('Preparando '+photos.length+' imágenes…');photos.reduce(function(pr,_,i){return pr.then(function(){return download(i)})},Promise.resolve()).then(function(){API.toast('Listo: '+photos.length+' imágenes descargadas')})}},'Descargar todas');
+    el.tools=h('div',{class:'rd-tools'},h('span',{class:'rd-hint'},'Arrastra la foto para moverla'),
+      h('div',{class:'rd-zoom'},h('button',{class:'u-btn sm',type:'button','aria-label':'Alejar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)/1.15,true)}},'−'),el.zv,
+        h('button',{class:'u-btn sm',type:'button','aria-label':'Acercar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)*1.15,true)}},'+'),
+        h('button',{class:'u-btn sm',type:'button',onclick:function(){var p=photos[cur];if(!p)return;p.zoom=1;p.fx=.5;p.fy=.42;drawZoom();drawFocus();later(0)}},'Centrar')));
+    el.strip=h('div',{class:'cv-pages rd-pages','aria-label':'Páginas'});
+    var mid=h('main',{class:'rd-mid'},
+      h('div',{class:'cv-tb rd-top'},el.mode,el.fmt,el.size,h('span',{class:'sp'}),el.dl2,el.dl1),
+      h('div',{class:'rd-frame'},el.cv),el.tools,el.strip,el.state,el.file);
+    el.side=h('aside',{class:'u-box rd-side','aria-label':'Panel de edición'});
+    wrap.appendChild(el.rail);wrap.appendChild(el.side);wrap.appendChild(mid);
     document.querySelector('.u-app').appendChild(wrap);
     drawFmt();drawPhotos();drawSide();bindDrag();drawZoom();
   }

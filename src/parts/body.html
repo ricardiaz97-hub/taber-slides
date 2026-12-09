@@ -12,25 +12,13 @@
     </div>
   </header>
   <div class="u-cols">
-    <aside class="u-box u-list" aria-label="Lista de diapositivas">
-      <h2 class="u-h">Diapositivas</h2>
-      <ol class="u-slist" id="slist"></ol>
-      <button class="u-btn pri" id="bAdd" type="button">+ Nueva diapositiva</button>
-      <button class="u-btn" id="bWa" type="button">Pegar de WhatsApp</button>
-      <button class="u-btn" id="bReview" type="button">Revisar anuncios</button>
-    </aside>
-    <main class="u-stage">
-      <div class="u-alert" id="alert" role="status" hidden></div>
-      <div class="u-frame"><div class="deck" id="pv" data-acc="naranja"></div></div>
-      <div class="u-bar">
-        <button class="u-btn sm" id="bPrev" type="button" aria-label="Diapositiva anterior">◂</button>
-        <span class="u-count" id="count" aria-live="polite">01 / 01</span>
-        <button class="u-btn sm" id="bNext" type="button" aria-label="Diapositiva siguiente">▸</button>
-        <span class="sp"></span>
-        <button class="u-btn sm" id="bAnim" type="button">Ver animación</button>
-      </div>
-      <div class="u-status" id="status" role="status" aria-live="polite"></div>
-    </main>
+    <nav class="cv-rail" aria-label="Herramientas">
+      <button class="cv-ri" type="button" data-go="slide" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><span>Editar</span></button>
+      <button class="cv-ri" type="button" data-go="ajustes" aria-current="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Ajustes</span></button>
+      <span class="cv-rsep" aria-hidden="true"></span>
+      <button class="cv-ri" id="bWa" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8L4 20z"/><path d="M9 10h6M9 13h4"/></svg><span>WhatsApp</span></button>
+      <button class="cv-ri" id="bReview" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9h16M8 3v4M16 3v4M9 14l2 2 4-4"/></svg><span class="cv-lab">Revisar</span><b class="cv-badge" hidden></b></button>
+    </nav>
     <aside class="u-box u-panel" id="panel" aria-label="Edición">
       <div class="u-tabs" role="tablist">
         <button class="u-tab" role="tab" type="button" data-t="slide" aria-selected="true">Esta diapositiva</button>
@@ -38,6 +26,22 @@
       </div>
       <div class="u-body" id="pbody"></div>
     </aside>
+    <main class="u-stage">
+      <div class="u-bar cv-tb">
+        <button class="u-btn sm" id="bPrev" type="button" aria-label="Diapositiva anterior">◂</button>
+        <span class="u-count" id="count" aria-live="polite">01 / 01</span>
+        <button class="u-btn sm" id="bNext" type="button" aria-label="Diapositiva siguiente">▸</button>
+        <span class="sp"></span>
+        <button class="u-btn sm" id="bAnim" type="button">▶ Ver animación</button>
+      </div>
+      <div class="u-alert" id="alert" role="status" hidden></div>
+      <div class="cv-work"><div class="u-frame"><div class="deck" id="pv" data-acc="naranja"></div></div></div>
+      <div class="cv-pages">
+        <ol class="u-slist" id="slist" aria-label="Diapositivas"></ol>
+        <button class="cv-add" id="bAdd" type="button"><b aria-hidden="true">+</b><span>Nueva diapositiva</span></button>
+      </div>
+      <div class="u-status" id="status" role="status" aria-live="polite"></div>
+    </main>
   </div>
 </div>
 <div id="present"></div>

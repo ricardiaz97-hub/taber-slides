@@ -14,6 +14,8 @@ Al abrir sale un menú de inicio (Anuncios · Redes · Conectar a pantallas). «
 
 **Selector «Diseño» en la barra**: Vidrio estelar, Resplandor, Permanecemos o Firmes en Jesús. Es una sola elección para todo: `P.theme` en Anuncios, `RD.setStyle` en Redes y `S.theme` en la salida a pantallas. La sincroniza `window.TS_syncTheme(t, from)` en `screens.js`.
 
+**Estudio estilo Canva (dic 2026)**: Anuncios y Redes se editan con la estructura de Canva, en claro y con morado de acento (`src/parts/canva.css`, activo con `body.cv`; Pantallas sigue con su consola oscura). Encabezado con degradado turquesa a morado; barra de íconos a la izquierda (`.cv-rail`) que abre un panel al lado; lienzo al centro sobre gris con barra de herramientas flotante (`.cv-tb`); tira de páginas abajo (`.cv-pages`). En Anuncios la tira son miniaturas reales de cada diapositiva (`miniThumb` en app.js) y los íconos son Editar, Ajustes, WhatsApp y Revisar (con globito de pendientes). En Redes los paneles son Diseño, Texto, Fotos, Elementos, Estilo y Tamaño (en Carrusel: Diseño, Slides, Texto, Fotos, Estilo y Tamaño), `pane` y `drawRail`/`drawStrip` en redes.js; la tira muestra las fotos o los slides del carrusel.
+
 ## Cómo se usa en la iglesia
 
 - La computadora de la iglesia tiene **Windows viejo** (7 u 8). El proyector está lejos, así que **siempre se conecta por IP** (Wi‑Fi). La opción por cable existe pero allá no se usa.

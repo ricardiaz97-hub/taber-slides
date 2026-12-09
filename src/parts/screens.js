@@ -419,6 +419,7 @@ function build(){
   el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide(document.body.classList.contains('ts-mode')?2:0)}},'Guía');
   $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
   ['bExport','bPresent'].forEach(function(id){var b=document.getElementById(id);if(b)b.hidden=true});
+  document.body.classList.add('cv');
   buildSide();drawLib();drawCards();
   document.addEventListener('keydown',keys);
 }
@@ -430,6 +431,7 @@ function setMode(m){
   if(window.RD)RD.show(rd);
   $('.u-brand small').textContent=on?'Pantallas y prédica':rd?'Historias, posts y portadas':'Creador de diapositivas';
   document.body.classList.toggle('ts-mode',on);document.body.classList.toggle('rd-mode',rd);
+  document.body.classList.toggle('cv',!on);if(!on&&!rd)setTimeout(function(){window.dispatchEvent(new Event('resize'))},0);
   if(on&&!preview){var pvIn=document.createElement('div');el.pv.appendChild(pvIn);preview=OUTM.Out(pvIn,{preview:true});preview.apply(Object.assign({},S,{rest:restState()}))}
   if(on){drawLib();drawCards();if(deckDirty||!S.deck)scheduleDeck(0)}
 }
