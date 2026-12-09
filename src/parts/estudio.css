@@ -1,0 +1,138 @@
+/* ===== Estudio de Anuncios y Redes =====
+   La forma de trabajar de un editor gráfico (barra de íconos, panel que se abre,
+   lienzo al centro y tira de páginas abajo) con la apariencia de siempre de Taber:
+   oscuro, naranja, esquinas cortadas y letras de la app.
+   body.cv lo pone screens.js en Anuncios y Redes. Pantallas no lo usa. */
+body.cv{overflow:hidden}
+body.cv .u-app{height:100vh;height:100dvh;min-height:0;box-sizing:border-box}
+/* encabezado en un solo renglón para dejarle alto al lienzo */
+@media (min-width:901px){
+  body.cv .u-top{flex-wrap:nowrap;padding:8px 12px}
+  body.cv .u-brand{flex:none}
+  body.cv .u-pname{flex:1 1 140px;min-width:90px}
+  body.cv .u-actions{flex-wrap:nowrap;margin-left:0}
+  body.cv .u-actions .u-btn{white-space:nowrap;padding:10px 12px}
+}
+@media (max-width:1560px) and (min-width:901px){
+  body.cv .u-brand small,body.cv .ts-themebox span{display:none}
+  body.cv .u-top .ts-seg button{padding:10px 12px}
+}
+
+/* --- Barra de íconos (izquierda) --- */
+.cv-rail{display:none}
+body.cv .cv-rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;background:var(--ui-panel);box-shadow:inset 0 0 0 1px var(--ui-line);overflow:auto;min-height:0}
+.cv-ri{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;width:66px;padding:10px 2px 9px;border:0;background:none;color:var(--ui-muted);font:600 10.5px/1.1 var(--ui-display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;text-align:center;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:background .15s ease,color .15s ease}
+.cv-ri svg,.cv-ri .cv-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.cv-ri:hover{background:var(--ui-panel-hi);color:var(--ui-fg)}
+.cv-ri:active{transform:scale(.96)}
+.cv-ri:focus-visible{outline:2px solid var(--ui-acc-hi);outline-offset:-2px}
+.cv-ri[aria-current="true"]{background:rgba(255,122,26,.16);color:var(--ui-acc-hi);box-shadow:inset 2px 0 0 var(--ui-acc)}
+.cv-ri[aria-current="true"] svg{filter:drop-shadow(0 0 6px var(--ui-acc-glow))}
+.cv-rsep{width:10px;height:10px;margin:10px 0;background:var(--ui-line-hi);transform:rotate(45deg);opacity:.6}
+.cv-badge{position:absolute;top:4px;right:9px;min-width:18px;height:18px;padding:0 5px;background:var(--ui-acc);color:var(--ui-ink);font:700 11px/18px var(--ui-display);
+  clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px)}
+.cv-badge[hidden]{display:none}
+
+/* Título del panel que se abre */
+.cv-ptitle{margin:0;font:700 15px/1.1 var(--ui-display);letter-spacing:.16em;text-transform:uppercase;color:var(--ui-fg);display:flex;align-items:center;gap:10px}
+.cv-ptitle::before{content:"";width:10px;height:10px;background:var(--ui-acc);transform:rotate(45deg);box-shadow:0 0 10px var(--ui-acc);flex:none}
+
+/* --- Anuncios: barra · panel · lienzo --- */
+body.cv .u-cols{flex:1;min-height:0;display:grid;grid-template-columns:78px 360px minmax(0,1fr);gap:12px;align-items:stretch}
+body.cv .u-panel{order:0;position:static;max-height:none;min-height:0;overflow:auto}
+body.cv .u-tabs{display:none}
+body.cv .u-body{padding:18px 18px 28px}
+body.cv .u-stage{order:0;display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;overflow:hidden}
+
+/* barra de herramientas sobre el lienzo */
+.cv-tb{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+body.cv .cv-tb{background:var(--ui-panel);box-shadow:inset 0 0 0 1px var(--ui-line);padding:6px 8px}
+body.cv .u-stage .cv-tb{align-self:center}
+body.cv .u-stage .cv-tb .sp{flex:none;width:8px;height:8px;margin:0 8px;background:var(--ui-line-hi);transform:rotate(45deg)}
+
+/* lienzo sobre una mesa de trabajo oscura con puntos */
+.cv-work{display:contents}
+body.cv .cv-work{display:grid;place-items:center;flex:1;min-height:0;container-type:size;
+  background:radial-gradient(rgba(245,238,230,.07) 1px,transparent 1.2px) 0 0/18px 18px;box-shadow:inset 0 0 0 1px var(--ui-line)}
+body.cv .u-frame{width:min(96%,calc((100dvh - 330px)*16/9));width:min(calc(100cqw - 32px),calc((100cqh - 32px)*16/9))}
+
+/* tira de páginas */
+.cv-pages{display:flex;gap:10px}
+body.cv .cv-pages{align-items:stretch;overflow-x:auto;padding:10px;background:var(--ui-panel);box-shadow:inset 0 0 0 1px var(--ui-line);flex:none;scrollbar-width:thin}
+body.cv .u-slist{flex-direction:row;gap:10px;flex:none}
+body.cv .u-slist .u-li{flex:0 0 136px;width:136px;min-width:0}
+body.cv .u-item{display:block;position:relative;width:136px;min-width:0;padding:0;background:none;clip-path:none;box-shadow:none}
+body.cv .u-item:hover,body.cv .u-item[aria-current="true"]{background:none;box-shadow:none}
+body.cv .u-item .cv-th{display:block;width:136px;height:76.5px;aspect-ratio:auto;margin:0 0 6px;box-shadow:inset 0 0 0 1px var(--ui-line);transition:box-shadow .15s ease}
+body.cv .u-item:hover .cv-th{box-shadow:0 0 0 1px var(--ui-line-hi)}
+body.cv .u-item[aria-current="true"] .cv-th{box-shadow:0 0 0 2px var(--ui-acc),0 0 18px var(--ui-acc-glow)}
+body.cv .u-item.over .cv-th{box-shadow:-5px 0 0 var(--ui-acc)}
+body.cv .u-item .n{position:absolute;top:5px;left:5px;padding:3px 6px;background:rgba(8,7,10,.78);color:var(--ui-fg);font:700 11px/1 var(--ui-display)}
+body.cv .u-item[aria-current="true"] .n{background:var(--ui-acc);color:var(--ui-ink)}
+body.cv .u-item .t{display:block}
+body.cv .u-item .t b{font:600 12.5px/1.25 var(--ui-body)}
+body.cv .u-item .t small{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.cv .u-item .dot{position:absolute;top:60px;right:7px}
+body.cv .u-li .u-item{padding-right:0}
+body.cv .u-x2{top:5px;right:5px;transform:none;width:24px;height:24px;background:rgba(8,7,10,.82);color:var(--ui-fg);font-size:12px;opacity:0;transition:opacity .15s ease}
+body.cv .u-li:hover .u-x2,body.cv .u-x2:focus-visible{opacity:1}
+.cv-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 120px;min-height:84px;border:1px dashed var(--ui-line-hi);background:none;color:var(--ui-muted);font:600 11px/1.2 var(--ui-display);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:border-color .15s ease,color .15s ease,background .15s ease}
+.cv-add b{font:400 26px/1 var(--ui-display);color:var(--ui-acc)}
+.cv-add:hover{border-color:var(--ui-acc);color:var(--ui-fg);background:rgba(255,122,26,.08)}
+.cv-add:focus-visible{outline:2px solid var(--ui-acc-hi);outline-offset:2px}
+
+/* --- Redes: barra · panel · lienzo --- */
+body.cv .rd-studio{grid-template-columns:78px 340px minmax(0,1fr);gap:12px;align-items:stretch;flex:1;min-height:0}
+body.cv .rd-side{position:static;max-height:none;min-height:0;overflow:auto;padding:18px 18px 28px}
+body.cv .rd-mid{display:flex;flex-direction:column;gap:10px;align-items:stretch;min-height:0;min-width:0;overflow:hidden}
+body.cv .rd-top{gap:8px}
+body.cv .rd-top .sp{flex:1}
+body.cv .rd-top .rd-fmt{width:auto}
+body.cv .rd-top .rd-fmt button{flex:none}
+body.cv .rd-size{white-space:nowrap}
+body.cv .rd-frame{flex:1;min-height:0;padding:12px;background:radial-gradient(rgba(245,238,230,.07) 1px,transparent 1.2px) 0 0/18px 18px}
+body.cv .rd-cv{max-height:calc(100dvh - 330px);background:transparent}
+body.cv .rd-tools{justify-content:center;gap:14px}
+body.cv .cv-wide{width:100%;justify-content:center}
+body.cv .rd-side .ts-seg{flex-wrap:wrap}
+body.cv .rd-side .ts-seg button{flex:1 1 auto;white-space:normal}
+/* tira de fotos y de slides */
+body.cv .rd-pages .rd-thumbs{display:flex;gap:10px;flex:none}
+body.cv .rd-pages .rd-th{flex:0 0 84px;height:84px}
+body.cv .rd-pages .ts-empty{display:none}
+body.cv .rd-x{opacity:0;transition:opacity .15s ease}
+body.cv .rd-th:hover .rd-x,body.cv .rd-x:focus-visible,body.cv .rd-side .rd-x{opacity:1}
+.cv-chip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;flex:0 0 auto;min-width:96px;min-height:64px;padding:8px 14px;border:0;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px var(--ui-line);color:var(--ui-fg);cursor:pointer;text-align:left;
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.cv-chip b{font:700 18px/1 var(--ui-display);color:var(--ui-faint)}
+.cv-chip span{font:600 10.5px/1.2 var(--ui-display);letter-spacing:.08em;text-transform:uppercase;color:var(--ui-muted);white-space:nowrap}
+.cv-chip:hover{box-shadow:inset 0 0 0 1px var(--ui-line-hi)}
+.cv-chip:focus-visible{outline:2px solid var(--ui-acc-hi);outline-offset:-2px}
+.cv-chip[aria-current="true"]{background:rgba(255,122,26,.14);box-shadow:inset 0 0 0 1px var(--ui-acc)}
+.cv-chip[aria-current="true"] b{color:var(--ui-acc-hi)}
+.cv-all b{font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+body.cv .rd-pages .cv-add{flex-basis:112px;min-height:64px}
+
+/* --- Pantallas medianas y celular --- */
+@media (max-width:1200px){
+  body.cv .u-cols{grid-template-columns:74px 320px minmax(0,1fr)}
+  body.cv .rd-studio{grid-template-columns:74px 300px minmax(0,1fr)}
+  body.cv .cv-ri{width:62px}
+}
+@media (max-width:900px){
+  body.cv{overflow:auto}
+  body.cv .u-app{height:auto;min-height:100dvh}
+  body.cv .u-cols,body.cv .rd-studio{grid-template-columns:minmax(0,1fr);flex:none}
+  body.cv .cv-rail{flex-direction:row;justify-content:flex-start;overflow-x:auto;padding:6px;position:sticky;top:0;z-index:5;background:#120E10}
+  body.cv .cv-rsep{margin:0 8px;align-self:center}
+  body.cv .u-stage,body.cv .rd-mid{order:1;overflow:visible}
+  body.cv .u-panel,body.cv .rd-side{order:2;overflow:visible}
+  body.cv .cv-work{min-height:56vw}
+  body.cv .rd-cv{max-height:70vh}
+}
+@media (max-width:1360px) and (min-width:901px){
+  body.cv .u-top .u-btn,body.cv .u-top .ts-seg button{letter-spacing:.05em;padding:9px 9px}
+  body.cv .u-brand b{letter-spacing:.08em;font-size:15px}
+  body.cv .ts-themesel{min-width:140px}
+}
