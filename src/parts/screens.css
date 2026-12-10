@@ -290,3 +290,22 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-trname{flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ts-trtime{font-variant-numeric:tabular-nums;font-weight:700;min-width:84px}
 .ts-transport .ts-hint{margin:0;flex-basis:100%}
+/* Arpa: chip en la barra y tarjeta de estado en la columna derecha */
+.ts-arpachip{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.ts-arpachip i,.ts-arpacard>i{width:10px;height:10px;border-radius:50%;background:#8A93A8;flex:none;box-shadow:0 0 0 3px rgba(138,147,168,.25)}
+.ts-arpachip.ok i,.ts-arpacard.ok>i{background:#1FC46E;box-shadow:0 0 0 3px rgba(31,196,110,.3);animation:tsArpaPulse 2s ease-in-out infinite}
+.ts-arpachip.warn i,.ts-arpacard.warn>i{background:#F2A900;box-shadow:0 0 0 3px rgba(242,169,0,.3)}
+@keyframes tsArpaPulse{50%{box-shadow:0 0 0 6px rgba(31,196,110,0)}}
+@media (prefers-reduced-motion:reduce){.ts-arpachip.ok i,.ts-arpacard.ok>i{animation:none}}
+.ts-arpabox{display:flex;flex-direction:column;gap:10px}
+.ts-arpacard{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(138,147,168,.12);box-shadow:inset 0 0 0 1px var(--ui-line)}
+.ts-arpacard>i{margin-top:5px;width:12px;height:12px}
+.ts-arpacard.ok{background:rgba(31,196,110,.12);box-shadow:inset 0 0 0 1px rgba(31,196,110,.45)}
+.ts-arpacard.warn{background:rgba(242,169,0,.12);box-shadow:inset 0 0 0 1px rgba(242,169,0,.5)}
+.ts-arpacard div{display:flex;flex-direction:column;gap:3px}
+.ts-arpacard b{font:700 16px/1.2 var(--ui-body)}
+.ts-arpacard small{font:500 13px/1.35 var(--ui-body);color:var(--ui-muted)}
+.ts-arpalast{margin:0}
+.ts-arpasec.flash{animation:tsArpaFlash 1.4s ease-out}
+@keyframes tsArpaFlash{0%,30%{background:var(--ui-acc-glow)}100%{background:transparent}}
+.ts-steps{margin:0 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:8px;line-height:1.4}

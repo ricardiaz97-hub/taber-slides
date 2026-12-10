@@ -468,6 +468,9 @@ function build(){
   brand.parentNode.insertBefore(homeBtn,brand);
   el.guideBtn=h('button',{class:'u-btn',type:'button',onclick:function(){openGuide(document.body.classList.contains('ts-mode')?2:0)}},'Guía');
   $('.u-actions').insertBefore(el.guideBtn,$('.u-actions').firstChild);
+  /* Arpa siempre a la vista en Pantallas: dice si está conectada y lleva a su panel */
+  el.arpaBtn=h('button',{class:'u-btn ts-arpachip',type:'button',onclick:function(){goArpa()}});
+  $('.u-actions').insertBefore(el.arpaBtn,el.guideBtn);
   ['bExport','bPresent'].forEach(function(id){var b=document.getElementById(id);if(b)b.hidden=true});
   document.body.classList.add('cv','u50');
   /* modo claro u oscuro de la interfaz (se guarda en este navegador) */
@@ -483,7 +486,7 @@ function setMode(m){
   var on=m==='pantallas',rd=m==='redes';
   [].forEach.call(document.querySelectorAll('.ts-seg button'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-m')===m?'true':'false')});
   $('.u-cols').hidden=on||rd;$('#tsConsole').hidden=!on;$('#pname').hidden=on||rd;
-  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=(b.id==='bExport'||b.id==='bPresent')?true:b===el.dkBtn?false:b===el.guideBtn?rd:(on||rd)});
+  [].forEach.call(document.querySelectorAll('.u-actions .u-btn'),function(b){b.hidden=(b.id==='bExport'||b.id==='bPresent')?true:b===el.dkBtn?false:b===el.arpaBtn?!on:b===el.guideBtn?rd:(on||rd)});
   if(window.RD)RD.show(rd);
   $('.u-brand small').textContent=on?'Pantallas y prédica':rd?'Historias, posts y portadas':'Creador de diapositivas';
   document.body.classList.toggle('ts-mode',on);document.body.classList.toggle('rd-mode',rd);
@@ -510,6 +513,7 @@ function buildSide(){
   el.pv=h('div',{class:'ts-pv'});
   el.liveBar=h('div',{class:'ts-livebar'});
   el.conn=h('div',{class:'ts-connbox'});
+  el.arpa=h('div',{class:'ts-arpabox'});
   var big=function(v,lab,key){return h('button',{class:'ts-big','data-v':v,'data-lab':lab,type:'button',onclick:function(e){setShow(v);if(e.currentTarget.blur)e.currentTarget.blur()}},h('b',{},lab),h('small',{},key))};
   el.bigs=h('div',{class:'ts-bigs'},big('descanso','Descanso','D'),big('negro','Negro','B'),big('fondo','Solo fondo','C'));
   el.levels=h('div',{class:'ts-levels',role:'group','aria-label':'Intensidad'},LEVELS.map(function(n,i){return h('button',{type:'button','data-l':i+1,title:n+' (tecla '+(i+1)+')',onclick:function(e){setLevel(i+1);if(e.currentTarget.blur)e.currentTarget.blur()}},h('b',{},String(i+1)),h('small',{},n))}));
@@ -525,6 +529,8 @@ function buildSide(){
   var restS=h('input',{class:'u-in',type:'text',value:D.set.restSub,oninput:function(e){D.set.restSub=e.target.value;save();clearTimeout(restS._t);restS._t=setTimeout(push,400)}});
   el.transport=transport();
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'En vivo'),el.pv,el.liveBar,el.transport,el.bigs));
+  el.arpaSec=h('div',{class:'ts-sec ts-arpasec',id:'tsArpa'},h('h2',{class:'u-h'},'Arpa'),el.arpa);
+  el.side.appendChild(el.arpaSec);
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Tamaño'),el.tzBox));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,lite));
@@ -537,6 +543,7 @@ function buildSide(){
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantallas'),el.conn));
   drawBgs();drawLiveBar();drawTransport();
   Link.on(drawConn);drawConn();
+  Link.on(drawArpa);drawArpa();
 }
 function drawBgs(){
   el.bgs.innerHTML='';
@@ -568,8 +575,6 @@ function drawConn(){
     el.conn.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' pantalla conectada':' pantallas conectadas')):'Esperando pantallas…'));
     if(ip)el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'Dirección para las pantallas'),h('b',{},'http://'+ip+':'+Link.srv.port)));
     el.conn.appendChild(h('div',{class:'ts-url'},h('small',{},'OBS en esta computadora (letras con fondo transparente)'),h('b',{},'http://localhost:'+Link.srv.port+'/obs')));
-    el.conn.appendChild(h('p',{class:'ts-state '+(Link.arpa?'ok':'')},Link.arpa?'✓ Arpa conectada: puede mandar letras, videos y archivos':'Arpa no está conectada'));
-    el.conn.appendChild(h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:!D.set.arpaOff,onchange:function(e){D.set.arpaOff=!e.target.checked;save()}}),'Hacer caso a lo que mande Arpa'));
   }else{
     el.conn.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?('✓ '+n+(n===1?' ventana de pantalla abierta':' ventanas de pantalla abiertas')):'Ninguna pantalla abierta'));
   }
@@ -577,6 +582,54 @@ function drawConn(){
     h('button',{class:'u-btn pri sm',type:'button',onclick:function(){Link.openWindow('pantalla')}},'Abrir pantalla'),
     h('button',{class:'u-btn sm',type:'button',onclick:function(){openGuide(2)}},'Guía de conexión')));
 }
+
+/* ---------- Arpa: estado, última orden y ajustes, siempre a la vista ---------- */
+var arpaLog=null;/* {t, txt, off} última orden que llegó */
+function arpaAgo(t){var s=Math.round((Date.now()-t)/1000);return s<5?'ahora':s<60?'hace '+s+' s':s<3600?'hace '+Math.round(s/60)+' min':'hace más de una hora'}
+function drawArpa(){
+  var on=!!(Link.srv&&Link.arpa),off=!!D.set.arpaOff;
+  if(el.arpaBtn){
+    el.arpaBtn.className='u-btn ts-arpachip'+(on?(off?' warn':' ok'):'');
+    el.arpaBtn.title=on?(off?'Arpa está conectada, pero Taber no le hace caso':'Arpa está conectada'):'Arpa no está conectada';
+    el.arpaBtn.innerHTML='';
+    el.arpaBtn.appendChild(h('i',{'aria-hidden':'true'}));
+    el.arpaBtn.appendChild(document.createTextNode(on?(off?'Arpa en pausa':'Arpa conectada'):'Arpa sin conectar'));
+  }
+  if(!el.arpa)return;
+  var A=el.arpa;A.innerHTML='';
+  A.appendChild(h('div',{class:'ts-arpacard'+(on?(off?' warn':' ok'):'')},h('i',{'aria-hidden':'true'}),
+    h('div',{},h('b',{},on?(off?'Conectada, en pausa':'Arpa conectada'):'Arpa no está conectada'),
+      h('small',{},!Link.srv?'Arpa solo se conecta cuando Taber está abierto desde el programa Taber Screens.':on?(off?'Las órdenes de Arpa llegan pero no se usan. Activa la casilla de abajo.':'Arpa puede cambiar letras, secciones, intensidad, Biblia y videos.'):'Abre Arpa en la compu de alabanza y conéctala a esta dirección.'))));
+  if(Link.srv&&!on){var ip=(Link.srv.ips||[])[0];if(ip)A.appendChild(h('div',{class:'ts-url'},h('small',{},'Dirección para Arpa'),h('b',{},'http://'+ip+':'+Link.srv.port)))}
+  if(arpaLog)A.appendChild(h('p',{class:'ts-hint ts-arpalast'},(arpaLog.off?'Llegó (sin usar): ':'Última orden: '),h('b',{},arpaLog.txt),' · '+arpaAgo(arpaLog.t)));
+  A.appendChild(h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:!off,onchange:function(e){D.set.arpaOff=!e.target.checked;save();drawArpa()}}),'Hacer caso a lo que mande Arpa'));
+  var snd=h('select',{class:'u-sel','aria-label':'Sonido de los videos',onchange:function(e){D.set.maudio=e.target.value;save();if(C.tab==='media')drawLib();if(typeof drawTransport==='function')drawTransport()}},
+    [['arpa','Sonido de videos: desde Arpa'],['aqui','Sonido de videos: desde esta compu'],['no','Videos sin sonido']].map(function(o){return h('option',{value:o[0],selected:(D.set.maudio||'arpa')===o[0]?'':null},o[1])}));
+  A.appendChild(snd);
+  var fin=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=mergeArpa(arpaSongs(JSON.parse(t)));if(C.tab==='canciones')drawLib();API.toast('De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas')}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
+  A.appendChild(h('div',{class:'ts-row wrap'},
+    h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){fin.click()}},'Traer canciones de Arpa'),
+    h('button',{class:'u-btn sm',type:'button',onclick:arpaHelp},'¿Cómo conectar Arpa?'),fin));
+}
+function goArpa(){
+  if(!document.body.classList.contains('ts-mode'))setMode('pantallas');
+  if(!el.arpaSec)return;
+  var sc=el.arpaSec.parentNode;while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentNode;
+  if(sc&&sc!==document.body)sc.scrollTo({top:sc.scrollTop+el.arpaSec.getBoundingClientRect().top-sc.getBoundingClientRect().top,behavior:'smooth'});
+  el.arpaSec.classList.remove('flash');void el.arpaSec.offsetWidth;el.arpaSec.classList.add('flash');
+}
+function arpaHelp(){
+  var ip=Link.srv&&(Link.srv.ips||[])[0],dir=ip?'http://'+ip+':'+Link.srv.port:'la dirección que sale en Pantallas';
+  var close=API.dlg('Conectar Arpa',h('div',{},
+    h('ol',{class:'ts-steps'},
+      h('li',{},'En esta computadora, abre Taber con ',h('b',{},'ABRIR TABER SCREENS'),' (el programa, no la página de internet).'),
+      h('li',{},'Las dos computadoras tienen que estar en la misma red Wi‑Fi.'),
+      h('li',{},'En Arpa, en la parte de Taber Screens, pon esta dirección: ',h('b',{},dir),'.'),
+      h('li',{},'Cuando se conecte, arriba sale ',h('b',{},'Arpa conectada'),' en verde.')),
+    h('p',{class:'ts-hint'},'Arpa puede cambiar la canción y la sección, la intensidad, el descanso, la Biblia y los videos. El sonido de los videos sale de Arpa, por la consola de audio.')),
+    [h('button',{class:'u-btn pri',type:'button',onclick:function(){close()}},'Entendido')],true);
+}
+setInterval(function(){if(arpaLog&&document.body.classList.contains('ts-mode'))drawArpa()},30000);
 
 /* ---------- Columna izquierda: biblioteca ---------- */
 /* Botones verticales grandes: cada uno dice qué se proyecta desde ahí */
@@ -932,8 +985,16 @@ function arpaFollow(songId,i,t,lvl){
 }
 var arpaLast=0;
 function arpaSay(t){if(Date.now()-arpaLast>1500){arpaLast=Date.now();API.toast('Arpa: '+t)}}
+function arpaDesc(c){
+  var k=c.cmd;
+  return k==='song'?'Canción '+(c.title||c.id||'')+(c.section?' · '+c.section:''):k==='next'?'Siguiente':k==='prev'?'Anterior':k==='card'?'Pantalla '+((+c.i||0)+1):
+    k==='level'?'Intensidad '+(c.v||c.level):k==='show'?({descanso:'Descanso',negro:'Negro',fondo:'Solo fondo',texto:'Letra',anuncios:'Anuncios',media:'Video'}[c.v||c.show]||'Mostrar'):
+    k==='text'?'Letra suelta':k==='bible'?'Biblia '+(c.ref||''):k==='media'?'Video '+(c.name||''):k==='play'?'Reproducir':k==='pause'?'Pausa':k==='songs'?'Lista de canciones':k;
+}
 Link.onArpa=function(c){
-  if(!c||!c.cmd||D.set.arpaOff)return;
+  if(!c||!c.cmd)return;
+  arpaLog={t:Date.now(),txt:arpaDesc(c),off:!!D.set.arpaOff};drawArpa();
+  if(D.set.arpaOff)return;
   var k=c.cmd;
   if(k==='song'){
     var s=findSong(c);if(!s){API.toast('Arpa pidió «'+(c.title||c.id)+'», pero esa canción no está en Taber. Usa «Traer de Arpa».');return}
