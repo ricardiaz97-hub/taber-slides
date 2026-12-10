@@ -4995,10 +4995,20 @@ function boot(){
     if(srv&&srv.server&&srv.server.changed)setTimeout(function(){API.toast('✓ El programa también se actualizó solo (versión '+srv.server.v+').')},4200);
     /* Programa de antes de que se actualizara solo: avisar una vez que hay que reemplazarlo (solo esa vez) */
     if(srv&&!srv.server&&/^(localhost|127\.)/.test(location.hostname))oldServerNote();
+    /* Cada vez que se abre la consola, el programa revisa si ya hay una versión nueva en la página */
+    if(srv&&/^(localhost|127\.)/.test(location.hostname))setTimeout(checkNewVersion,2500);
     openHome();
   });
 }
 
+function checkNewVersion(){
+  fetch('/api/update',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    if(!j||!j.changed)return;
+    var close=API.dlg('Hay una versión nueva de Taber',h('p',{},'Ya se descargó. Recarga para verla. Si estás en pleno culto, puedes hacerlo después: lo que está en las pantallas no cambia.'),[
+      h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Después'),
+      h('button',{class:'u-btn pri',type:'button',onclick:function(){location.reload()}},'Recargar ahora')],true);
+  }).catch(function(){});
+}
 function oldServerNote(){
   var d=document.createElement('div');d.className='ts-oldsrv';
   d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;max-width:560px;width:calc(100% - 32px);background:#000A3A;color:#fff;border:2px solid #001FFF;border-radius:14px;padding:14px 16px;font:14px/1.45 Montserrat,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45)';

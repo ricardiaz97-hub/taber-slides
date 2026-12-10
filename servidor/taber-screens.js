@@ -7,7 +7,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=4;
+const TABER_SERVER_V=5;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -219,6 +219,13 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&(p==='/'||p==='/index.html'||p==='/pantalla'||p==='/obs'||p==='/consola')){
       return send(res,200,fs.readFileSync(INDEX),'text/html; charset=utf-8');
     }
+    /* Revisar ahora si hay versión nueva (la consola lo pide al abrir, y también al volver a abrir el .bat) */
+    if(p==='/api/update'&&local){
+      const before=updateInfo.updated,fresh=updateInfo.checked&&(Date.now()-Date.parse(updateInfo.checked))<20000;
+      return (fresh?Promise.resolve():checkUpdate()).then(()=>{
+        send(res,200,JSON.stringify({changed:!!updateInfo.updated&&updateInfo.updated!==before,update:updateInfo}),'application/json');
+      });
+    }
     if(p==='/api/info')return send(res,200,JSON.stringify({app:'taber-screens',v:SERVER_INFO.v,server:SERVER_INFO,port:PORT,ips:ips(),screens:screens(),host:os.hostname(),update:updateInfo}),'application/json');
     if(p==='/api/events'){
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive','Access-Control-Allow-Origin':'*','X-Accel-Buffering':'no'});
@@ -318,7 +325,15 @@ global.TABER_HTTP=server;
 setInterval(()=>{for(const c of clients){try{c.res.write(': ping\n\n')}catch(e){}}},15000);
 
 server.on('error',e=>{
-  if(e.code==='EADDRINUSE'){console.log('\nTaber Screens ya está abierto en el puerto '+PORT+'. Abriendo el navegador…');openBrowser();setTimeout(()=>process.exit(0),1500)}
+  if(e.code==='EADDRINUSE'){
+    console.log('\nTaber Screens ya está abierto en el puerto '+PORT+'. Revisando si hay versión nueva…');
+    /* El que ya está abierto revisa ahora mismo, así volver a abrir el .bat siempre trae lo último */
+    let done=false;const fin=()=>{if(done)return;done=true;openBrowser();setTimeout(()=>process.exit(0),1500)};
+    const rq=http.get({host:'127.0.0.1',port:PORT,path:'/api/update',timeout:20000},r=>{let b='';r.on('data',d=>{b+=d});r.on('end',()=>{
+      try{const j=JSON.parse(b);console.log('   '+(j.changed?'✓ Taber se actualizó a la versión más nueva.':j.update&&j.update.msg||''))}catch(x){}
+      fin()})});
+    rq.on('timeout',()=>rq.destroy());rq.on('error',fin);
+  }
   else{console.error(e);process.exit(1)}
 });
 function openBrowser(){
