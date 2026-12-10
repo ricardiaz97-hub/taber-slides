@@ -96,3 +96,4 @@ Está en el README, en «Armar el paquete para la iglesia». Lo clave:
 - Cada estilo escoge su LUT (Permanecemos = el «activo» con Cine Verde; Vidrio, Resplandor y Firmes tienen el suyo e intensidad). Firmes usa «Kodak Color» al 80 % si está cargado y nunca se escogió otro.
 - Los LUTs viven en el navegador (localStorage `taber-luts`) y en el programa: `GET/POST /api/luts` guarda los `.cube` en la carpeta `luts/` junto al programa (servidor v4). La app los baja sola al abrir y sube los que cargues, así todas las compus que usan ese programa quedan iguales.
 - No se suben al repo: son de pago.
+- Efectos del Destello (bloom, estela, prisma, aberración, grano) también en Vidrio, Resplandor y Firmes: «Efectos de luz en las fotos», apagados de entrada, guardados por estilo (`taber-luts`.fx).

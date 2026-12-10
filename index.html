@@ -1938,7 +1938,20 @@ var PM=(function(){
   function getLut(name){if(!name)return false;if(byName[name]!==undefined)return byName[name];var j=null;loadLib().list.forEach(function(x){if(x.name===name)j=x});
     try{byName[name]=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){byName[name]=false}return byName[name]}
   /* Solo el LUT, sin verde, viñeta ni Destello. null si ese estilo va sin LUT. */
-  function lutLook(st){var n=lutFor(st);return n?{lut:lutAmt(st),verde:0,destello:false,bloom:0,estela:0,prisma:0,ca:0,grano:0,lutName:n}:null}
+  function lutLook(st){var n=lutFor(st),f=fxOf(st);if(!n&&!f.destello)return null;
+    return {lut:n?lutAmt(st):0,verde:0,destello:!!f.destello,bloom:f.bloom,estela:f.estela,prisma:f.prisma,ca:f.ca,grano:f.grano,lutName:n}}
+  /* Efectos del Destello (bloom, estela, prisma, aberración, grano) en los estilos que no son Permanecemos. Apagados de entrada. */
+  var FXK=['bloom','estela','prisma','ca','grano'],FXN={bloom:'Bloom',estela:'Estela',prisma:'Prisma',ca:'Aberración cromática',grano:'Grano'};
+  function fxOf(st){var f=((loadLib().fx||{})[st])||{},o={destello:!!f.destello};FXK.forEach(function(k){o[k]=f[k]==null?LOOK0[k]:f[k]});return o}
+  function setFx(st,k,v){var L=loadLib();L.fx=L.fx||{};L.fx[st]=L.fx[st]||{};L.fx[st][k]=v;saveLib()}
+  function fxPanel(h,changed,st){
+    if(!st||st==='permanecemos')return null;var f=fxOf(st),tm={};
+    var out=[h('label',{class:'u-chk',for:'fx-d-'+st},h('input',{type:'checkbox',id:'fx-d-'+st,checked:f.destello,onchange:function(e){setFx(st,'destello',e.target.checked);changed(true)}}),'Efectos de luz en las fotos (Destello)')];
+    if(f.destello)FXK.forEach(function(k){var o=h('output',{},Math.round(f[k]*100)+'%');
+      out.push(h('div',{class:'u-field'},h('label',{for:'fx-'+k+'-'+st},FXN[k],o),h('input',{type:'range',class:'u-rng',id:'fx-'+k+'-'+st,min:0,max:1,step:.01,value:f[k],
+        oninput:function(e){var v=+e.target.value;o.textContent=Math.round(v*100)+'%';clearTimeout(tm[k]);tm[k]=setTimeout(function(){setFx(st,k,v);changed(false)},250)}})))});
+    if(f.destello)out.push(h('button',{type:'button',class:'u-btn sm',onclick:function(){var L=loadLib();if(L.fx)L.fx[st]={destello:true};saveLib();changed(true)}},'Volver a los valores de Permanecemos'));
+    return h('div',{style:'margin-top:10px'},out)}
   function loadLut(){if(lutObj!==null)return lutObj;var L=loadLib(),j=null;for(var i=0;i<L.list.length;i++)if(L.list[i].name===L.active)j=L.list[i];
     try{lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
   function setLut(name,text,st){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});
@@ -2149,7 +2162,7 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt,onLuts:function(f){lutCbs.push(f)},syncLuts:syncServer};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt,fxPanel:fxPanel,onLuts:function(f){lutCbs.push(f)},syncLuts:syncServer};
 })();
 
 (function(){
@@ -2521,7 +2534,7 @@ function rsView(s){
 function lutView(s){
   var lx=PM.lutLook(P.theme);if(!lx||!s.d)return s;
   var k=PHOTO_FIELD[s.type],src=k&&s.d[k];if(!src)return s;
-  var u=PM.get(src,lx,{fx:.5,fy:.42,aspect:0,destello:false,maxSide:1600})||null;
+  var u=PM.get(src,lx,{fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,aspect:0,destello:lx.destello,maxSide:1600})||null;
   if(!u)return s;
   var d=Object.assign({},s.d);d[k]=u;return Object.assign({},s,{d:d});
 }
@@ -2998,7 +3011,7 @@ function renderPanel(){
       sizeSlider('p-tzs','Texto pequeño (etiquetas, fechas, horarios)',P,'tzs',1.25,'Sirve en los tres lenguajes de diseño. Cada diapositiva puede ajustarse más en su propio panel.')]));
     if(P.theme==='resplandor')body.appendChild(rsLookSec());
     if(P.theme==='permanecemos')body.appendChild(pmLookSec());
-    else body.appendChild(sec('Color de las fotos · LUT',[PM.lutPicker(h,function(){renderAll(false)},toast,P.theme)]));
+    else body.appendChild(sec('Color y luz de las fotos',[PM.lutPicker(h,function(){renderAll(false)},toast,P.theme),PM.fxPanel(h,function(){renderAll(false)},P.theme)]));
     body.appendChild(sec('Logo de la iglesia',[
       h('p',{class:'u-help'},'Aparece arriba a la derecha en todas las diapositivas. Mejor un PNG con fondo transparente y letras claras.'),
       (function(){var o={logo:P.logo};var c={idp:'p-logo',soft:softUpdate,hard:function(){P.logo=o.logo;scheduleSave();renderAll(false)}};return imageField({k:'logo',t:'image',logo:true,label:'Logo'},o,c)})(),
@@ -5573,7 +5586,7 @@ var RD=(function(){
   function areaFor(p,f){var P=PRESETS[presetOf(p)],sl=slotsFor(p,f);return sl?sl[0]:P.area?P.area(f):[0,0,FMT[f].u,uhOf(f)]}
   function photoCanvas(p,area,f,scale,raw){
     var aw=Math.round(area[2]*f.W/f.u*scale),ah=Math.round(area[3]*f.W/f.u*scale),L=look(),dest=L.destello,st=sty(),g=STY[st].grade;
-    var lx=st==='permanecemos'?null:PM.lutLook(st);if(lx){L=lx;dest=false}
+    var lx=st==='permanecemos'?null:PM.lutLook(st);if(lx){L=lx;dest=lx.destello}
     var o={look:L,fx:p.fx,fy:p.fy,zoom:p.zoom||1,aspect:aw/ah,destello:dest,maxSide:Math.max(aw,ah),raw:!!raw||(g!=='pm'&&!lx)};
     if(raw)return PM.bake(p.src,o);
     var k=[st,p.src.length,p.src.slice(-40),p.fx,p.fy,p.zoom||1,aw,ah,dest,JSON.stringify(L),PM.lutName()].join('|');
@@ -6386,8 +6399,9 @@ var RD=(function(){
         h('span',{class:'rd-sw','aria-hidden':'true'},T.sw.map(function(c){return h('i',{style:'background:'+c})})),h('b',{},T.name),h('span',{},T.desc))})));
     if(sty()!=='permanecemos'){
       out.push(h('h2',{class:'u-h'},'Fotos'));
-      out.push(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':sty()==='firmes'?'En Firmes en Jesús las fotos van sin filtro, salvo que les pongas un LUT aquí abajo.':'En Vidrio estelar las fotos van sin filtro, salvo que les pongas un LUT aquí abajo.'));
+      out.push(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':sty()==='firmes'?'En Firmes en Jesús las fotos van sin filtro, salvo que les pongas un LUT o efectos aquí abajo.':'En Vidrio estelar las fotos van sin filtro, salvo que les pongas un LUT o efectos aquí abajo.'));
       out.push(lutBox());
+      out.push(PM.fxPanel(h,function(redraw){bakeCache={};if(redraw)drawSide();later(0)},sty()));
       return out;
     }
     out.push(h('h2',{class:'u-h'},'Cine Verde'));

@@ -367,7 +367,7 @@ function rsView(s){
 function lutView(s){
   var lx=PM.lutLook(P.theme);if(!lx||!s.d)return s;
   var k=PHOTO_FIELD[s.type],src=k&&s.d[k];if(!src)return s;
-  var u=PM.get(src,lx,{fx:.5,fy:.42,aspect:0,destello:false,maxSide:1600})||null;
+  var u=PM.get(src,lx,{fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,aspect:0,destello:lx.destello,maxSide:1600})||null;
   if(!u)return s;
   var d=Object.assign({},s.d);d[k]=u;return Object.assign({},s,{d:d});
 }
@@ -844,7 +844,7 @@ function renderPanel(){
       sizeSlider('p-tzs','Texto pequeño (etiquetas, fechas, horarios)',P,'tzs',1.25,'Sirve en los tres lenguajes de diseño. Cada diapositiva puede ajustarse más en su propio panel.')]));
     if(P.theme==='resplandor')body.appendChild(rsLookSec());
     if(P.theme==='permanecemos')body.appendChild(pmLookSec());
-    else body.appendChild(sec('Color de las fotos · LUT',[PM.lutPicker(h,function(){renderAll(false)},toast,P.theme)]));
+    else body.appendChild(sec('Color y luz de las fotos',[PM.lutPicker(h,function(){renderAll(false)},toast,P.theme),PM.fxPanel(h,function(){renderAll(false)},P.theme)]));
     body.appendChild(sec('Logo de la iglesia',[
       h('p',{class:'u-help'},'Aparece arriba a la derecha en todas las diapositivas. Mejor un PNG con fondo transparente y letras claras.'),
       (function(){var o={logo:P.logo};var c={idp:'p-logo',soft:softUpdate,hard:function(){P.logo=o.logo;scheduleSave();renderAll(false)}};return imageField({k:'logo',t:'image',logo:true,label:'Logo'},o,c)})(),

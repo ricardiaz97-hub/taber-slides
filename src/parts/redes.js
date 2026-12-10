@@ -637,7 +637,7 @@ var RD=(function(){
   function areaFor(p,f){var P=PRESETS[presetOf(p)],sl=slotsFor(p,f);return sl?sl[0]:P.area?P.area(f):[0,0,FMT[f].u,uhOf(f)]}
   function photoCanvas(p,area,f,scale,raw){
     var aw=Math.round(area[2]*f.W/f.u*scale),ah=Math.round(area[3]*f.W/f.u*scale),L=look(),dest=L.destello,st=sty(),g=STY[st].grade;
-    var lx=st==='permanecemos'?null:PM.lutLook(st);if(lx){L=lx;dest=false}
+    var lx=st==='permanecemos'?null:PM.lutLook(st);if(lx){L=lx;dest=lx.destello}
     var o={look:L,fx:p.fx,fy:p.fy,zoom:p.zoom||1,aspect:aw/ah,destello:dest,maxSide:Math.max(aw,ah),raw:!!raw||(g!=='pm'&&!lx)};
     if(raw)return PM.bake(p.src,o);
     var k=[st,p.src.length,p.src.slice(-40),p.fx,p.fy,p.zoom||1,aw,ah,dest,JSON.stringify(L),PM.lutName()].join('|');
@@ -1450,8 +1450,9 @@ var RD=(function(){
         h('span',{class:'rd-sw','aria-hidden':'true'},T.sw.map(function(c){return h('i',{style:'background:'+c})})),h('b',{},T.name),h('span',{},T.desc))})));
     if(sty()!=='permanecemos'){
       out.push(h('h2',{class:'u-h'},'Fotos'));
-      out.push(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':sty()==='firmes'?'En Firmes en Jesús las fotos van sin filtro, salvo que les pongas un LUT aquí abajo.':'En Vidrio estelar las fotos van sin filtro, salvo que les pongas un LUT aquí abajo.'));
+      out.push(h('p',{class:'u-help'},sty()==='resplandor'?'Las fotos llevan el efecto Resplandor (azul de concierto, luz cálida y prismas) igual que en las diapositivas. Tarda un poco más.':sty()==='firmes'?'En Firmes en Jesús las fotos van sin filtro, salvo que les pongas un LUT o efectos aquí abajo.':'En Vidrio estelar las fotos van sin filtro, salvo que les pongas un LUT o efectos aquí abajo.'));
       out.push(lutBox());
+      out.push(PM.fxPanel(h,function(redraw){bakeCache={};if(redraw)drawSide();later(0)},sty()));
       return out;
     }
     out.push(h('h2',{class:'u-h'},'Cine Verde'));

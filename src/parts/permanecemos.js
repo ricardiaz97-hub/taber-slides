@@ -50,7 +50,20 @@ var PM=(function(){
   function getLut(name){if(!name)return false;if(byName[name]!==undefined)return byName[name];var j=null;loadLib().list.forEach(function(x){if(x.name===name)j=x});
     try{byName[name]=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){byName[name]=false}return byName[name]}
   /* Solo el LUT, sin verde, viñeta ni Destello. null si ese estilo va sin LUT. */
-  function lutLook(st){var n=lutFor(st);return n?{lut:lutAmt(st),verde:0,destello:false,bloom:0,estela:0,prisma:0,ca:0,grano:0,lutName:n}:null}
+  function lutLook(st){var n=lutFor(st),f=fxOf(st);if(!n&&!f.destello)return null;
+    return {lut:n?lutAmt(st):0,verde:0,destello:!!f.destello,bloom:f.bloom,estela:f.estela,prisma:f.prisma,ca:f.ca,grano:f.grano,lutName:n}}
+  /* Efectos del Destello (bloom, estela, prisma, aberración, grano) en los estilos que no son Permanecemos. Apagados de entrada. */
+  var FXK=['bloom','estela','prisma','ca','grano'],FXN={bloom:'Bloom',estela:'Estela',prisma:'Prisma',ca:'Aberración cromática',grano:'Grano'};
+  function fxOf(st){var f=((loadLib().fx||{})[st])||{},o={destello:!!f.destello};FXK.forEach(function(k){o[k]=f[k]==null?LOOK0[k]:f[k]});return o}
+  function setFx(st,k,v){var L=loadLib();L.fx=L.fx||{};L.fx[st]=L.fx[st]||{};L.fx[st][k]=v;saveLib()}
+  function fxPanel(h,changed,st){
+    if(!st||st==='permanecemos')return null;var f=fxOf(st),tm={};
+    var out=[h('label',{class:'u-chk',for:'fx-d-'+st},h('input',{type:'checkbox',id:'fx-d-'+st,checked:f.destello,onchange:function(e){setFx(st,'destello',e.target.checked);changed(true)}}),'Efectos de luz en las fotos (Destello)')];
+    if(f.destello)FXK.forEach(function(k){var o=h('output',{},Math.round(f[k]*100)+'%');
+      out.push(h('div',{class:'u-field'},h('label',{for:'fx-'+k+'-'+st},FXN[k],o),h('input',{type:'range',class:'u-rng',id:'fx-'+k+'-'+st,min:0,max:1,step:.01,value:f[k],
+        oninput:function(e){var v=+e.target.value;o.textContent=Math.round(v*100)+'%';clearTimeout(tm[k]);tm[k]=setTimeout(function(){setFx(st,k,v);changed(false)},250)}})))});
+    if(f.destello)out.push(h('button',{type:'button',class:'u-btn sm',onclick:function(){var L=loadLib();if(L.fx)L.fx[st]={destello:true};saveLib();changed(true)}},'Volver a los valores de Permanecemos'));
+    return h('div',{style:'margin-top:10px'},out)}
   function loadLut(){if(lutObj!==null)return lutObj;var L=loadLib(),j=null;for(var i=0;i<L.list.length;i++)if(L.list[i].name===L.active)j=L.list[i];
     try{lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
   function setLut(name,text,st){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});
@@ -261,5 +274,5 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt,onLuts:function(f){lutCbs.push(f)},syncLuts:syncServer};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt,fxPanel:fxPanel,onLuts:function(f){lutCbs.push(f)},syncLuts:syncServer};
 })();
