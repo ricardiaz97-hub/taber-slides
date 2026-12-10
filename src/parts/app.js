@@ -361,6 +361,17 @@ function chromeHTML(s){
 var RS_STEPS=['strength','light','blur','bloom','ca','grain'];
 function rsView(s){
   if(P.theme==='permanecemos')return pmView(s);
+  return lutView(rsOnly(s));
+}
+/* Vidrio, Resplandor y Firmes: el LUT que se escogió para ese estilo (después del Resplandor, si va) */
+function lutView(s){
+  var lx=PM.lutLook(P.theme);if(!lx||!s.d)return s;
+  var k=PHOTO_FIELD[s.type],src=k&&s.d[k];if(!src)return s;
+  var u=PM.get(src,lx,{fx:.5,fy:.42,aspect:0,destello:false,maxSide:1600})||null;
+  if(!u)return s;
+  var d=Object.assign({},s.d);d[k]=u;return Object.assign({},s,{d:d});
+}
+function rsOnly(s){
   if(P.theme!=='resplandor'||!s.d||s.d.rs!==true)return s;
   var k=PHOTO_FIELD[s.type],src=k&&s.d[k];if(!src)return s;
   var look=RS.lookOf(P),o={fx:s.d.fx==null?.5:s.d.fx,fy:s.d.fy==null?.42:s.d.fy,cut:!!s.d.cut,mk:s.d.cut?s.d.mk:null,aspect:k==='bg'?16/9:0,aspectName:k==='bg'?'w':'o',maxSide:1280};
@@ -737,7 +748,7 @@ function pmSlider(label,key,help){
 function pmLookSec(){
   var L=PM.lookOf(P);
   return sec('Color de las fotos · Cine Verde',[
-    PM.lutPicker(h,function(){renderAll(false)},toast),
+    PM.lutPicker(h,function(){renderAll(false)},toast,'permanecemos'),
     pmSlider('LUT','lut','60 % es el valor del manual.'),
     pmSlider('Toque verde','verde','35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'),
     h('label',{class:'u-chk',for:'pm-dest'},h('input',{type:'checkbox',id:'pm-dest',checked:L.destello,onchange:function(e){P.pmLook=P.pmLook||{};P.pmLook.destello=e.target.checked;scheduleSave();renderAll(false)}}),'Destello en las fotos'),
@@ -826,13 +837,14 @@ function renderPanel(){
   }else{
     var gctx={idp:'p',soft:softUpdate,hard:function(){scheduleSave();renderAll(false)}};
     body.appendChild(sec('Estilo',[
-      h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y el Destello.':P.theme==='firmes'?'Firmes en Jesús (50 años, 2027): azul marino y azul eléctrico, Montserrat del manual de Taber y el logo de los 50 años. Las fotos van sin filtro.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
+      h('div',{class:'u-field'},h('label',{for:'p-theme'},'Lenguaje de diseño'),themeSel(),h('p',{class:'u-help'},P.theme==='resplandor'?'Resplandor: azul profundo de concierto, luz cálida sobre las personas y prismas suaves. Las fotos se retocan solas.':P.theme==='permanecemos'?'Permanecemos: negro verdoso, amarillo y letras Unbounded. Las fotos llevan el color Cine Verde y el Destello.':P.theme==='firmes'?'Firmes en Jesús (50 años, 2027): azul marino y azul eléctrico, Montserrat del manual de Taber y el logo de los 50 años. Las fotos van sin filtro, salvo que les pongas un LUT.':'Vidrio estelar es el estilo de Arca: vidrio sobre el espacio, esquinas cortadas y destellos.')),
       h('div',{class:'u-field'},h('span',{class:'u-lab'},'Color principal'),accentPicker(P.accent,function(a){P.accent=a;scheduleSave();renderAll(false)},false),h('p',{class:'u-help'},'Cada diapositiva puede cambiarlo en su propio panel.'))]));
     body.appendChild(sec('Tamaño del texto',[
       sizeSlider('p-tz','Texto de todas las diapositivas',P,'tz',1,null),
       sizeSlider('p-tzs','Texto pequeño (etiquetas, fechas, horarios)',P,'tzs',1.25,'Sirve en los tres lenguajes de diseño. Cada diapositiva puede ajustarse más en su propio panel.')]));
     if(P.theme==='resplandor')body.appendChild(rsLookSec());
     if(P.theme==='permanecemos')body.appendChild(pmLookSec());
+    else body.appendChild(sec('Color de las fotos · LUT',[PM.lutPicker(h,function(){renderAll(false)},toast,P.theme)]));
     body.appendChild(sec('Logo de la iglesia',[
       h('p',{class:'u-help'},'Aparece arriba a la derecha en todas las diapositivas. Mejor un PNG con fondo transparente y letras claras.'),
       (function(){var o={logo:P.logo};var c={idp:'p-logo',soft:softUpdate,hard:function(){P.logo=o.logo;scheduleSave();renderAll(false)}};return imageField({k:'logo',t:'image',logo:true,label:'Logo'},o,c)})(),

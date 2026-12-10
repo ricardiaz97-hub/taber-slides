@@ -4,7 +4,7 @@
    Igual que Resplandor: cada foto se procesa UNA vez en el navegador y el resultado es un JPG normal. */
 var PM=(function(){
   var LOOK0={lut:.6,verde:.35,destello:true,bloom:.3,estela:.16,prisma:.10,ca:.35,grano:.5};
-  var LUTKEY='taber-lut',LIBKEY='taber-luts',lutObj=null,lib=null,cache={},order=[],MAXC=80,lastBy={},inflight={},listeners=[],pending=0,total=0,running=false,queue=[];
+  var LUTKEY='taber-lut',LIBKEY='taber-luts',lutObj=null,lib=null,byName={},cache={},order=[],MAXC=80,lastBy={},inflight={},listeners=[],pending=0,total=0,running=false,queue=[];
 
   function clamp(v,a,b){return v<a?a:v>b?b:v}
   function tick(){return new Promise(function(r){setTimeout(r,0)})}
@@ -33,29 +33,41 @@ var PM=(function(){
   function loadLib(){if(lib)return lib;try{lib=JSON.parse(localStorage.getItem(LIBKEY)||'null')}catch(e){lib=null}
     if(!lib||!lib.list){lib={active:'',list:[]};try{var j=JSON.parse(localStorage.getItem(LUTKEY)||'null');if(j&&j.data){lib.list.push(j);lib.active=j.name}}catch(e){}}
     return lib}
-  function saveLib(){try{localStorage.setItem(LIBKEY,JSON.stringify(lib));localStorage.removeItem(LUTKEY)}catch(e){}lutObj=null;clearCache()}
+  function saveLib(){try{localStorage.setItem(LIBKEY,JSON.stringify(lib));localStorage.removeItem(LUTKEY)}catch(e){}lutObj=null;byName={};clearCache()}
+  /* Cada estilo escoge su LUT: Permanecemos usa el «activo» (con Cine Verde); los demás guardan el suyo y su intensidad. */
+  function lutFor(st){var L=loadLib();if(!st||st==='permanecemos')return L.active||'';var n=(L.byStyle||{})[st]||'';return L.list.some(function(x){return x.name===n})?n:''}
+  function lutAmt(st){var a=(loadLib().amt||{})[st];return a==null?.8:a}
+  function setLutAmt(st,v){var L=loadLib();L.amt=L.amt||{};L.amt[st]=v;saveLib()}
+  function getLut(name){if(!name)return false;if(byName[name]!==undefined)return byName[name];var j=null;loadLib().list.forEach(function(x){if(x.name===name)j=x});
+    try{byName[name]=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){byName[name]=false}return byName[name]}
+  /* Solo el LUT, sin verde, viñeta ni Destello. null si ese estilo va sin LUT. */
+  function lutLook(st){var n=lutFor(st);return n?{lut:lutAmt(st),verde:0,destello:false,bloom:0,estela:0,prisma:0,ca:0,grano:0,lutName:n}:null}
   function loadLut(){if(lutObj!==null)return lutObj;var L=loadLib(),j=null;for(var i=0;i<L.list.length;i++)if(L.list[i].name===L.active)j=L.list[i];
     try{lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
-  function setLut(name,text){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});
-    L.list.push({name:name,size:c.size,data:b64(c.data)});L.active=name;saveLib();return loadLut()}
-  function useLut(name){loadLib().active=name||'';saveLib()}
-  function removeLut(name){var L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});if(L.active===name)L.active='';saveLib()}
+  function setLut(name,text,st){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});
+    L.list.push({name:name,size:c.size,data:b64(c.data)});saveLib();useLut(name,st);return loadLut()}
+  function useLut(name,st){var L=loadLib();if(!st||st==='permanecemos')L.active=name||'';else{L.byStyle=L.byStyle||{};L.byStyle[st]=name||''}saveLib()}
+  function removeLut(name){var L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});if(L.active===name)L.active='';var b=L.byStyle||{};Object.keys(b).forEach(function(k){if(b[k]===name)b[k]=''});saveLib()}
   function clearLut(){useLut('')}
   function lutList(){return loadLib().list.map(function(x){return x.name})}
   /* Nombre bonito: «Presetpro - Kodak Color» → «Kodak Color» */
   function niceName(n){return String(n).replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'').replace(/^(presetpro|preset pro)\s*[-–]\s*/i,'').trim()||'LUT'}
   /* Carga uno o varios archivos (.cube o .zip con uno o varios .cube). Devuelve los nombres agregados. */
-  function addLutFiles(files){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){setLut(r.name,r.text);names.push(r.name)})})})},Promise.resolve()).then(function(){return names})}
+  function addLutFiles(files,st){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){setLut(r.name,r.text,st);names.push(r.name)})})})},Promise.resolve()).then(function(){return names})}
   /* Selector: Sin LUT | Kodak Color | Brooklyn | + Agregar. h = creador de elementos de la app. */
-  function lutPicker(h,changed,toast){
-    var L=loadLib(),inp=h('input',{type:'file',accept:'.cube,.zip',multiple:true,hidden:true,onchange:function(e){var fs=e.target.files;if(!fs||!fs.length)return;
-      addLutFiles(fs).then(function(n){toast(n.length>1?('Cargados: '+n.join(', ')):('LUT cargado: '+n[0]));changed()}).catch(function(er){toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
-    var chip=function(label,name){var on=L.active===name;return h('button',{type:'button',class:'u-btn sm'+(on?' pri':''),'aria-pressed':on?'true':'false',title:name?('Aplicar '+label):'Sin LUT: solo los otros ajustes',onclick:function(){useLut(name);changed()}},(on?'✓ ':'')+label)};
+  function lutPicker(h,changed,toast,st){
+    var L=loadLib(),cur=lutFor(st),inp=h('input',{type:'file',accept:'.cube,.zip',multiple:true,hidden:true,onchange:function(e){var fs=e.target.files;if(!fs||!fs.length)return;
+      addLutFiles(fs,st).then(function(n){toast(n.length>1?('Cargados: '+n.join(', ')):('LUT cargado: '+n[0]));changed()}).catch(function(er){toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
+    var chip=function(label,name){var on=cur===name;return h('button',{type:'button',class:'u-btn sm'+(on?' pri':''),'aria-pressed':on?'true':'false',title:name?('Aplicar '+label):'Sin LUT: solo los otros ajustes',onclick:function(){useLut(name,st);changed()}},(on?'✓ ':'')+label)};
     var row=[chip('Sin LUT','')];L.list.forEach(function(x){row.push(chip(niceName(x.name),x.name))});
     row.push(h('button',{type:'button',class:'u-btn sm',onclick:function(){inp.click()}},'+ Agregar LUT'));
-    var act=L.active?h('button',{type:'button',class:'u-btn sm',onclick:function(){if(confirm('¿Borrar «'+niceName(L.active)+'» de esta computadora?')){removeLut(L.active);changed()}}},'Borrar «'+niceName(L.active)+'»'):null;
+    var act=cur?h('button',{type:'button',class:'u-btn sm',onclick:function(){if(confirm('¿Borrar «'+niceName(cur)+'» de esta computadora?')){removeLut(cur);changed()}}},'Borrar «'+niceName(cur)+'»'):null;
     return h('div',{},h('p',{class:'u-help'},L.list.length?'Toca cuál aplicarle a las fotos. Quedan guardados en esta computadora.':'Carga tus LUTs una vez: el .cube o el .zip tal cual lo descargaste (puedes escoger varios a la vez).'),
-      inp,h('div',{class:'u-row',style:'flex-wrap:wrap;gap:6px'},row),act?h('div',{class:'u-row',style:'margin-top:6px'},act):null)}
+      inp,h('div',{class:'u-row',style:'flex-wrap:wrap;gap:6px'},row),act?h('div',{class:'u-row',style:'margin-top:6px'},act):null,amtRow(h,changed,st,cur))}
+  /* intensidad del LUT en los estilos que no son Permanecemos (allá la da el control «LUT») */
+  function amtRow(h,changed,st,cur){if(!cur||!st||st==='permanecemos')return null;var v=lutAmt(st),out=h('output',{},Math.round(v*100)+'%'),tm;
+    return h('div',{class:'u-field',style:'margin-top:8px'},h('label',{for:'lut-amt-'+st},'Intensidad del LUT',out),
+      h('input',{type:'range',class:'u-rng',id:'lut-amt-'+st,min:0,max:1,step:.05,value:v,oninput:function(e){var x=+e.target.value;out.textContent=Math.round(x*100)+'%';clearTimeout(tm);tm=setTimeout(function(){setLutAmt(st,x);changed()},250)}}))}
   /* Lee un .cube o un .zip con .cube dentro (sin descomprimir a mano). Prefiere .cube sobre .3dl y evita __MACOSX. */
   function readLutFile(f){
     if(!/\.zip$/i.test(f.name))return f.text().then(function(t){return[{name:niceName(f.name),text:t}]});
@@ -79,7 +91,7 @@ var PM=(function(){
   /* ---------- Cine Verde (un solo recorrido por los píxeles) ---------- */
   function cineVerde(c,look){
     var W=c.width,H=c.height,x=c.getContext('2d'),d=x.getImageData(0,0,W,H),a=d.data;
-    var L=loadLut(),ls=L?L.size:0,ld=L?L.data:null,kl=L?clamp(look.lut,0,1):0,kv=clamp(look.verde,0,1);
+    var L=look.lutName!==undefined?getLut(look.lutName):loadLut(),ls=L?L.size:0,ld=L?L.data:null,kl=L?clamp(look.lut,0,1):0,kv=clamp(look.verde,0,1);
     var S0=[6/255,20/255,12/255],H0=[1,241/255,194/255],hw=W/2,hh=H/2;
     for(var py=0;py<H;py++){
       var ny=(py-hh)/hh;
@@ -196,7 +208,7 @@ var PM=(function(){
   function bakeURL(src,opts){return bake(src,opts).then(function(c){return c.toDataURL('image/jpeg',.88)})}
 
   /* ---------- memoria y cola (para el editor de diapositivas) ---------- */
-  function keyOf(src,look,o){return hash(src)+'|'+[look.lut,look.verde,look.destello?1:0,look.bloom,look.estela,look.prisma,look.ca,look.grano,lutName(),o.aspect||0,o.destello?1:0,Math.round((o.fx==null?.5:o.fx)*100),Math.round((o.fy==null?.42:o.fy)*100),Math.round((o.zoom||1)*100),o.maxSide||0].join(',')}
+  function keyOf(src,look,o){return hash(src)+'|'+[look.lutName===undefined?'':'n:'+look.lutName,look.lut,look.verde,look.destello?1:0,look.bloom,look.estela,look.prisma,look.ca,look.grano,lutName(),o.aspect||0,o.destello?1:0,Math.round((o.fx==null?.5:o.fx)*100),Math.round((o.fy==null?.42:o.fy)*100),Math.round((o.zoom||1)*100),o.maxSide||0].join(',')}
   function remember(k,v){cache[k]=v;lastBy[k.split('|')[0]]=v;order.push(k);while(order.length>MAXC){delete cache[order.shift()]}}
   function clearCache(){cache={};order=[]}
   function notify(){listeners.forEach(function(f){try{f({pending:pending,total:total})}catch(e){}})}
@@ -215,5 +227,5 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt};
 })();
