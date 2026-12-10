@@ -158,18 +158,22 @@ html:has(.ts-outbody.obs){background:transparent!important}
 /* Tarjeta de texto */
 .ts-card{position:absolute;inset:90px 120px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;
   font-family:"Archivo","Segoe UI",sans-serif;color:#fff;--dur:.7s;--dist:28px;--stg:.09s}
-.ts-card.lv1{--dur:1.1s;--dist:10px;--stg:.14s}.ts-card.lv2{--dur:.95s;--dist:16px;--stg:.12s}.ts-card.lv3{--dur:.8s;--dist:24px;--stg:.1s}
-.ts-card.lv4{--dur:.7s;--dist:34px;--stg:.08s}.ts-card.lv5{--dur:.6s;--dist:46px;--stg:.07s}.ts-card.lv6{--dur:.5s;--dist:60px;--stg:.06s}
-.ts-card.out{opacity:0;transition:opacity .45s ease,transform .45s ease;transform:translateY(calc(var(--dist) * -.5))}
+/* Entrada de la letra: corta y ligera (sin desenfoque animado: trababa las compus modestas) */
+.ts-card.lv1{--dur:.6s;--dist:10px;--stg:.06s}.ts-card.lv2{--dur:.55s;--dist:14px;--stg:.05s}.ts-card.lv3{--dur:.5s;--dist:18px;--stg:.05s}
+.ts-card.lv4{--dur:.45s;--dist:24px;--stg:.04s}.ts-card.lv5{--dur:.4s;--dist:30px;--stg:.04s}.ts-card.lv6{--dur:.35s;--dist:36px;--stg:.03s}
+.ts-card.out{opacity:0;transition:opacity .3s ease,transform .3s ease;transform:translateY(calc(var(--dist) * -.5))}
 .ts-card .glow{color:var(--acc2);text-shadow:0 0 24px rgba(255,150,60,.8)}
 .ts-lines{display:flex;flex-direction:column;gap:.12em;font-weight:800;line-height:1.08;letter-spacing:-.01em;text-wrap:balance;
   text-shadow:0 4px 30px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.5)}
 .ts-lines .ln{display:block}
 /* La letra NO empieza invisible: el estado de entrada lo pone la animación (fill both). Si Windows tiene las animaciones apagadas, la letra igual se ve. */
-.ts-card.in .ln{animation:tsRise var(--dur) cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * var(--stg))}
+.ts-card.in .ln{animation:tsRise var(--dur) cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * var(--stg));will-change:transform,opacity}
+/* Modo ligero: solo aparece, sin moverse */
+.ts-out.lite .ts-card.in .ln{animation:tsFade0 .25s ease-out both;animation-delay:0s}
+@keyframes tsFade0{from{opacity:0}to{opacity:1}}
 /* (sin respiración continua: los televisores parpadeaban) */
 .ts-card.lv5 .ts-lines,.ts-card.lv6 .ts-lines{text-shadow:0 0 40px rgba(255,140,50,.35),0 4px 30px rgba(0,0,0,.55)}
-@keyframes tsRise{from{opacity:0;transform:translateY(var(--dist));filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes tsRise{from{opacity:0;transform:translate3d(0,var(--dist),0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @keyframes tsBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 @keyframes tsFade{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 .ts-card.in>div{animation:tsFade var(--dur) cubic-bezier(.2,.8,.2,1) both}
