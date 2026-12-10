@@ -655,7 +655,7 @@ var RD=(function(){
     /* con varias fotos: la primera es la actual y siguen las demás en orden */
     var sp=slots?slots.map(function(rc,i){var q=slotPhoto(p,i);return q&&q.src?q:null}):null;
     var shots=slots?Promise.all(slots.map(function(rc,i){return sp[i]?photoCanvas(sp[i],rc,f,scale,raw):null})):Promise.resolve(null);
-    var cm=P.noPhoto?'':cutMode(gg),cuts=cm&&p.src?(slots?Promise.all(slots.map(function(rc,i){return sp[i]?cutFor(sp[i],rc,f,scale,gg.mk):null})):cutFor(p,area,f,scale,gg.mk)):null;
+    var cm=P.noPhoto?'':cutMode(gg),cuts=cm&&p.src?(slots?Promise.all(slots.map(function(rc,i){return sp[i]&&!(p.nocut&&p.nocut[i])?cutFor(sp[i],rc,f,scale,gg.mk):null})):cutFor(p,area,f,scale,gg.mk)):null;
     return Promise.all([!slots&&p.src?photoCanvas(p,area,f,scale,raw):Promise.resolve(null),logoImg().then(function(l){return FJP.then(function(){return l})}),document.fonts?Promise.all(FONTQ.map(function(q){return document.fonts.load(q)})):null,shots,cuts]).then(function(r){
       var g=gfx(p),mk=g.mk,one=!slots,cut=r[4]||null,sh=r[3]||[];
       if(cm==='resaltar'&&cut){if(one)r[0]=highlight(r[0],cut,mk);else sh=sh.map(function(im,i){return highlight(im,cut[i],mk)})}
@@ -1225,7 +1225,14 @@ var RD=(function(){
     if(cm){p.o=p.o||{};p.o.mk=p.o.mk||{};var mk=p.o.mk;
       if(cm==='delante')out.push(h('label',{class:'u-chk',for:'rd-g-cutLine'},h('input',{type:'checkbox',id:'rd-g-cutLine',checked:!!g.cutLine,onchange:function(e){setG('cutLine',e.target.checked)}}),'Contorno de color alrededor de la persona'));
       if(API.maskControls)API.maskControls(mk,function(slow,redraw){save();later(slow?350:0);if(redraw)drawSide()},'rd-mk').forEach(function(n){out.push(n)});
-      out.push(h('p',{class:'u-help'},'Sale mejor con fotos de una persona clara. En collages se recorta cada foto.'))}
+      var sl=slotsFor(p,S.fmt);
+      if(sl&&sl.length>1){p.nocut=p.nocut||[];
+        out.push(h('div',{class:'u-field'},h('span',{class:'u-lab'},'¿A cuáles fotos les quito el fondo?'),
+          h('div',{class:'rd-cutpick'},sl.map(function(_,i){var q=slotPhoto(p,i);if(!q||!q.src)return null;var on=!p.nocut[i];
+            return h('button',{type:'button',class:'rd-cutb'+(on?' on':''),'aria-pressed':on?'true':'false','aria-label':'Foto '+(i+1)+': '+(on?'recortada':'con su fondo'),
+              onclick:function(){p.nocut[i]=on;save();drawSide();later(0)}},h('img',{src:q.src,alt:''}),h('span',{},(on?'✂ Recortada':'▢ Con fondo')))})),
+          h('p',{class:'u-help'},'Toca una foto para cambiarla: recortada o con su fondo.')))}
+      else out.push(h('p',{class:'u-help'},'Sale mejor con fotos de una persona clara.'))}
     return h('div',{},out);
   }
   function gfxSec(){
