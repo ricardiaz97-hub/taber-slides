@@ -1929,7 +1929,10 @@ var PM=(function(){
     return lib}
   function saveLib(){try{localStorage.setItem(LIBKEY,JSON.stringify(lib));localStorage.removeItem(LUTKEY)}catch(e){}lutObj=null;byName={};clearCache()}
   /* Cada estilo escoge su LUT: Permanecemos usa el «activo» (con Cine Verde); los demás guardan el suyo y su intensidad. */
-  function lutFor(st){var L=loadLib();if(!st||st==='permanecemos')return L.active||'';var n=(L.byStyle||{})[st]||'';return L.list.some(function(x){return x.name===n})?n:''}
+  function lutFor(st){var L=loadLib();if(!st||st==='permanecemos')return L.active||'';var b=L.byStyle||{},n=b[st];
+    /* Firmes en Jesús: si nunca se escogió nada, va con Kodak Color (ganó el duelo) cuando está cargado. «Sin LUT» escogido se respeta. */
+    if(n===undefined&&st==='firmes')n='Kodak Color';
+    n=n||'';return L.list.some(function(x){return x.name===n})?n:''}
   function lutAmt(st){var a=(loadLib().amt||{})[st];return a==null?.8:a}
   function setLutAmt(st,v){var L=loadLib();L.amt=L.amt||{};L.amt[st]=v;saveLib()}
   function getLut(name){if(!name)return false;if(byName[name]!==undefined)return byName[name];var j=null;loadLib().list.forEach(function(x){if(x.name===name)j=x});
