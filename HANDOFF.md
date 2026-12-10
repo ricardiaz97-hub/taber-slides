@@ -91,3 +91,8 @@ Está en el README, en «Armar el paquete para la iglesia». Lo clave:
 - El equipo de multimedia tiene poco tiempo antes del culto. Todo tiene que ser obvio y no fallar.
 - La computadora de la iglesia es lenta: hay «Modo ligero» y los fondos se dibujan en un canvas chico.
 - Probar con Playwright: el servidor en local, la consola en `/` y la pantalla en `/pantalla`. Las pruebas que se usaron cubrían letras, Biblia, prédica, anuncios, OBS, temas, interruptores, guardar canciones y la actualización.
+
+## LUTs por estilo
+- Cada estilo escoge su LUT (Permanecemos = el «activo» con Cine Verde; Vidrio, Resplandor y Firmes tienen el suyo e intensidad). Firmes usa «Kodak Color» al 80 % si está cargado y nunca se escogió otro.
+- Los LUTs viven en el navegador (localStorage `taber-luts`) y en el programa: `GET/POST /api/luts` guarda los `.cube` en la carpeta `luts/` junto al programa (servidor v4). La app los baja sola al abrir y sube los que cargues, así todas las compus que usan ese programa quedan iguales.
+- No se suben al repo: son de pago.

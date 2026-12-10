@@ -1542,6 +1542,7 @@ var RD=(function(){
     document.querySelector('.u-app').appendChild(wrap);
     drawFmt();drawPhotos();drawSide();bindDrag();drawZoom();
   }
+  PM.onLuts(function(){bakeCache={};if(el.cv){drawSide();later(0)}});
   function show(on){if(!el.cv)build();document.getElementById('rdStudio').hidden=!on;if(on)later(0)}
   function setStyle(k){if(!STY[k]||S.style===k)return;S.style=k;save();bakeCache={};if(el.side){drawSide();drawFmt();later(0)}}
   return {show:show,setStyle:setStyle,FMT:FMT,PRESETS:PRESETS,_test:{render:render,renderCar:renderCar,mode:function(m){S.mode=m;drawFmt();drawSide();later(0)},car:function(o){Object.assign(car(),o);drawSide();later(0)},setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}}};

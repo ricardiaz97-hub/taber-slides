@@ -62,13 +62,31 @@ var PM=(function(){
   /* Nombre bonito: «Presetpro - Kodak Color» → «Kodak Color» */
   function niceName(n){return String(n).replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'').replace(/^(presetpro|preset pro)\s*[-–]\s*/i,'').trim()||'LUT'}
   /* Carga uno o varios archivos (.cube o .zip con uno o varios .cube). Devuelve los nombres agregados. */
-  function addLutFiles(files,st){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){addOnly(r.name,r.text);names.push(r.name)})})})},Promise.resolve()).then(function(){
+  function addLutFiles(files,st){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){addOnly(r.name,r.text);pushServer(r.name,r.text);names.push(r.name)})})})},Promise.resolve()).then(function(){
       /* uno solo: se aplica en este estilo. Varios: cada uno a su lugar (Cine Verde a Permanecemos; Firmes toma Kodak solo) */
       var L=loadLib(),pre=/kodak|brooklyn|presetpro/i;
       if(names.length===1)useLut(names[0],st);
       else{if(!L.active){var cv=names.filter(function(n){return !pre.test(n)});if(cv.length)L.active=cv[0]}
         saveLib()}
       return names})}
+  /* ---------- LUTs guardados en el programa Taber Screens (carpeta «luts») ---------- */
+  var lutCbs=[];
+  function srvBase(){var hn=location.hostname;if(location.protocol==='http:'&&hn)return '';return 'http://localhost:7777'}
+  function fetchT(url,o,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('t'))},ms||2500);fetch(url,o).then(function(r){clearTimeout(t);res(r)},function(e){clearTimeout(t);rej(e)})})}
+  function pushServer(name,text){try{fetchT(srvBase()+'/api/luts?name='+encodeURIComponent(name),{method:'POST',body:text},8000).catch(function(){})}catch(e){}}
+  function syncServer(){
+    if(location.protocol==='file:'&&!/localhost/.test(srvBase()))return;
+    fetchT(srvBase()+'/api/luts',{cache:'no-store'},2500).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(!j||!j.luts)return;var L=loadLib(),have={},added=[],srv={};L.list.forEach(function(x){have[x.name]=1});j.luts.forEach(function(x){srv[x.name]=1});
+      /* los que ya están en este navegador y no en el programa, se le pasan (así todas las compus quedan iguales) */
+      L.list.forEach(function(x){if(srv[x.name])return;try{var u=unb64(x.data),t=['LUT_3D_SIZE '+x.size];for(var i=0;i<u.length;i+=3)t.push((u[i]/255).toFixed(4)+' '+(u[i+1]/255).toFixed(4)+' '+(u[i+2]/255).toFixed(4));pushServer(x.name,t.join('\n'))}catch(e){}});
+      j.luts.forEach(function(x){if(have[x.name])return;try{addOnly(x.name,x.text);added.push(x.name)}catch(e){}});
+      if(!added.length)return;
+      if(!L.active){var cv=added.filter(function(n){return !/kodak|brooklyn|presetpro/i.test(n)});if(cv.length)L.active=cv[0]}
+      saveLib();lutCbs.forEach(function(f){try{f(added)}catch(e){}});
+    }).catch(function(){});
+  }
+  setTimeout(syncServer,600);
   function addOnly(name,text){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});L.list.push({name:name,size:c.size,data:b64(c.data)})}
   /* Selector: Sin LUT | Kodak Color | Brooklyn | + Agregar. h = creador de elementos de la app. */
   function lutPicker(h,changed,toast,st){
@@ -243,5 +261,5 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker,lutFor:lutFor,lutLook:lutLook,lutAmt:lutAmt,onLuts:function(f){lutCbs.push(f)},syncLuts:syncServer};
 })();

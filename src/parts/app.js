@@ -1298,6 +1298,7 @@ function boot(){
   $$('.cv-ri[data-go]').forEach(function(r){r.addEventListener('click',function(){tab=r.dataset.go;renderPanel();$('#panel').scrollTop=0})});
   window.addEventListener('resize',function(){fitThumbs($('#slist'))});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&dlgStack.length){var d=dlgStack.pop();d.remove()}});
+  PM.onLuts(function(n){toast('LUTs del programa: '+n.join(', '));renderAll(false)});
   PM.onProgress(function(st){if(st.pending){if(st.total>1)toast('Preparando fotos… '+(st.total-st.pending)+' de '+st.total)}else if(!presEl||!presEl.classList.contains('on')){renderPreview(false)}});
   RS.onProgress(function(st){if(st.pending){if(st.total>1)toast('Preparando fotos… '+(st.total-st.pending)+' de '+st.total)}else if(pv&&!presEl||!presEl||!presEl.classList.contains('on')){renderPreview(false)}});
   initPreview();renderAll(true);saveNow();

@@ -7,7 +7,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=3;
+const TABER_SERVER_V=4;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -201,6 +201,7 @@ function sse(c,ev,data){try{c.res.write('event: '+ev+'\ndata: '+data+'\n\n')}cat
 function broadcast(ev,data){for(const c of clients)sse(c,ev,data)}
 function announce(){broadcast('clients',JSON.stringify({screens:screens(),arpa:count('arpa'),consola:count('operador')}))}
 
+function lutDirs(){const a=[];[DATA_DIR,path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..')].forEach(function(d){const x=path.join(d,'luts');if(a.indexOf(x)<0)a.push(x)});return a}
 function readBody(req,limit){
   return new Promise((res,rej)=>{const chunks=[];let n=0;
     req.on('data',d=>{n+=d.length;if(n>limit){rej(new Error('grande'));req.destroy();return}chunks.push(d)});
@@ -211,7 +212,7 @@ function send(res,code,body,type,extra){res.writeHead(code,Object.assign({'Conte
 const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x');const p=u.pathname.replace(/\/+$/,'')||'/';
   try{
-    if(req.method==='OPTIONS'){return send(res,204,'','text/plain',{'Access-Control-Allow-Methods':'GET,POST,DELETE','Access-Control-Allow-Headers':'Content-Type'})}
+    if(req.method==='OPTIONS'){return send(res,204,'','text/plain',{'Access-Control-Allow-Methods':'GET,POST,DELETE','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Private-Network':'true'})}
     /* Desde otro aparato (televisor, otra compu) la dirección corta ya abre la pantalla */
     const local=/^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress||'');
     if(req.method==='GET'&&(p==='/'||p==='/index.html')&&!local){res.writeHead(302,{Location:'/pantalla'});return res.end()}
@@ -241,6 +242,20 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/api/biblioteca'&&req.method==='POST'){
       const b=await readBody(req,60e6);
       try{saveLib(b)}catch(e){return send(res,500,JSON.stringify({ok:false,error:'No se pudo guardar en '+DATA_DIR}),'application/json')}
+      return send(res,200,'{"ok":true}','application/json');
+    }
+    /* LUTs (.cube) guardados en la carpeta del programa: se cargan una vez y salen solos en esta y en cualquier compu que use este programa */
+    if(p==='/api/luts'&&req.method==='GET'){
+      const out=[],seen={};
+      for(const d of lutDirs()){let fl=[];try{fl=fs.readdirSync(d)}catch(e){continue}
+        fl.forEach(function(f){if(!/\.cube$/i.test(f))return;const n=f.replace(/\.cube$/i,'');if(seen[n])return;seen[n]=1;try{out.push({name:n,text:fs.readFileSync(path.join(d,f),'utf8')})}catch(e){}})}
+      return send(res,200,JSON.stringify({luts:out}),'application/json; charset=utf-8');
+    }
+    if(p==='/api/luts'&&req.method==='POST'){
+      const n=String(u.searchParams.get('name')||'').replace(/[\\\/:*?"<>|]+/g,' ').trim().slice(0,80);
+      const b=await readBody(req,20e6),t=b.toString('utf8');
+      if(!n||!/LUT_3D_SIZE/i.test(t))return send(res,400,'{"ok":false}','application/json');
+      const d=path.join(DATA_DIR,'luts');try{fs.mkdirSync(d,{recursive:true});fs.writeFileSync(path.join(d,n+'.cube'),t)}catch(e){return send(res,500,'{"ok":false}','application/json')}
       return send(res,200,'{"ok":true}','application/json');
     }
     if(p==='/api/biblias')return send(res,200,JSON.stringify(bibles()),'application/json');
