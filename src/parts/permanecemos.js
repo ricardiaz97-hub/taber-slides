@@ -32,6 +32,12 @@ var PM=(function(){
   /* Biblioteca de LUTs en esta computadora: {active:'nombre'|'', list:[{name,size,data(b64)}]}. Se elige cuál aplicar. */
   function loadLib(){if(lib)return lib;try{lib=JSON.parse(localStorage.getItem(LIBKEY)||'null')}catch(e){lib=null}
     if(!lib||!lib.list){lib={active:'',list:[]};try{var j=JSON.parse(localStorage.getItem(LUTKEY)||'null');if(j&&j.data){lib.list.push(j);lib.active=j.name}}catch(e){}}
+    /* Arreglo: una versión anterior dejaba como LUT de Permanecemos (Cine Verde) el último que se cargaba (Kodak o Brooklyn).
+       Permanecemos vuelve a su LUT de Cine Verde (el que no es de Presetpro). Una sola vez. */
+    if(!lib.v2){lib.v2=1;var pre=/kodak|brooklyn|presetpro/i;
+      if(!lib.active||pre.test(lib.active)){var cv=lib.list.filter(function(x){return !pre.test(x.name)});
+        lib.active=cv.length?cv[cv.length-1].name:''}
+      try{localStorage.setItem(LIBKEY,JSON.stringify(lib))}catch(e){}}
     return lib}
   function saveLib(){try{localStorage.setItem(LIBKEY,JSON.stringify(lib));localStorage.removeItem(LUTKEY)}catch(e){}lutObj=null;byName={};clearCache()}
   /* Cada estilo escoge su LUT: Permanecemos usa el «activo» (con Cine Verde); los demás guardan el suyo y su intensidad. */
