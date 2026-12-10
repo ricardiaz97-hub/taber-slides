@@ -4,7 +4,7 @@
    Igual que Resplandor: cada foto se procesa UNA vez en el navegador y el resultado es un JPG normal. */
 var PM=(function(){
   var LOOK0={lut:.6,verde:.35,destello:true,bloom:.3,estela:.16,prisma:.10,ca:.35,grano:.5};
-  var LUTKEY='taber-lut',lutObj=null,cache={},order=[],MAXC=80,lastBy={},inflight={},listeners=[],pending=0,total=0,running=false,queue=[];
+  var LUTKEY='taber-lut',LIBKEY='taber-luts',lutObj=null,lib=null,cache={},order=[],MAXC=80,lastBy={},inflight={},listeners=[],pending=0,total=0,running=false,queue=[];
 
   function clamp(v,a,b){return v<a?a:v>b?b:v}
   function tick(){return new Promise(function(r){setTimeout(r,0)})}
@@ -29,13 +29,36 @@ var PM=(function(){
   }
   function b64(u){var s='';for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
   function unb64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-  function loadLut(){if(lutObj!==null)return lutObj;try{var j=JSON.parse(localStorage.getItem(LUTKEY)||'null');lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
-  function setLut(name,text){var c=parseCube(text);lutObj={name:name,size:c.size,data:c.data};try{localStorage.setItem(LUTKEY,JSON.stringify({name:name,size:c.size,data:b64(c.data)}))}catch(e){}clearCache();return lutObj}
-  function clearLut(){lutObj=false;try{localStorage.removeItem(LUTKEY)}catch(e){}clearCache()}
+  /* Biblioteca de LUTs en esta computadora: {active:'nombre'|'', list:[{name,size,data(b64)}]}. Se elige cuál aplicar. */
+  function loadLib(){if(lib)return lib;try{lib=JSON.parse(localStorage.getItem(LIBKEY)||'null')}catch(e){lib=null}
+    if(!lib||!lib.list){lib={active:'',list:[]};try{var j=JSON.parse(localStorage.getItem(LUTKEY)||'null');if(j&&j.data){lib.list.push(j);lib.active=j.name}}catch(e){}}
+    return lib}
+  function saveLib(){try{localStorage.setItem(LIBKEY,JSON.stringify(lib));localStorage.removeItem(LUTKEY)}catch(e){}lutObj=null;clearCache()}
+  function loadLut(){if(lutObj!==null)return lutObj;var L=loadLib(),j=null;for(var i=0;i<L.list.length;i++)if(L.list[i].name===L.active)j=L.list[i];
+    try{lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
+  function setLut(name,text){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});
+    L.list.push({name:name,size:c.size,data:b64(c.data)});L.active=name;saveLib();return loadLut()}
+  function useLut(name){loadLib().active=name||'';saveLib()}
+  function removeLut(name){var L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});if(L.active===name)L.active='';saveLib()}
+  function clearLut(){useLut('')}
+  function lutList(){return loadLib().list.map(function(x){return x.name})}
+  /* Nombre bonito: «Presetpro - Kodak Color» → «Kodak Color» */
+  function niceName(n){return String(n).replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'').replace(/^(presetpro|preset pro)\s*[-–]\s*/i,'').trim()||'LUT'}
+  /* Carga uno o varios archivos (.cube o .zip con uno o varios .cube). Devuelve los nombres agregados. */
+  function addLutFiles(files){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){setLut(r.name,r.text);names.push(r.name)})})})},Promise.resolve()).then(function(){return names})}
+  /* Selector: Sin LUT | Kodak Color | Brooklyn | + Agregar. h = creador de elementos de la app. */
+  function lutPicker(h,changed,toast){
+    var L=loadLib(),inp=h('input',{type:'file',accept:'.cube,.zip',multiple:true,hidden:true,onchange:function(e){var fs=e.target.files;if(!fs||!fs.length)return;
+      addLutFiles(fs).then(function(n){toast(n.length>1?('Cargados: '+n.join(', ')):('LUT cargado: '+n[0]));changed()}).catch(function(er){toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
+    var chip=function(label,name){var on=L.active===name;return h('button',{type:'button',class:'u-btn sm'+(on?' pri':''),'aria-pressed':on?'true':'false',title:name?('Aplicar '+label):'Sin LUT: solo los otros ajustes',onclick:function(){useLut(name);changed()}},(on?'✓ ':'')+label)};
+    var row=[chip('Sin LUT','')];L.list.forEach(function(x){row.push(chip(niceName(x.name),x.name))});
+    row.push(h('button',{type:'button',class:'u-btn sm',onclick:function(){inp.click()}},'+ Agregar LUT'));
+    var act=L.active?h('button',{type:'button',class:'u-btn sm',onclick:function(){if(confirm('¿Borrar «'+niceName(L.active)+'» de esta computadora?')){removeLut(L.active);changed()}}},'Borrar «'+niceName(L.active)+'»'):null;
+    return h('div',{},h('p',{class:'u-help'},L.list.length?'Toca cuál aplicarle a las fotos. Quedan guardados en esta computadora.':'Carga tus LUTs una vez: el .cube o el .zip tal cual lo descargaste (puedes escoger varios a la vez).'),
+      inp,h('div',{class:'u-row',style:'flex-wrap:wrap;gap:6px'},row),act?h('div',{class:'u-row',style:'margin-top:6px'},act):null)}
   /* Lee un .cube o un .zip con .cube dentro (sin descomprimir a mano). Prefiere .cube sobre .3dl y evita __MACOSX. */
   function readLutFile(f){
-    var base=function(n){return n.replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'')};
-    if(!/\.zip$/i.test(f.name))return f.text().then(function(t){return{name:base(f.name),text:t}});
+    if(!/\.zip$/i.test(f.name))return f.text().then(function(t){return[{name:niceName(f.name),text:t}]});
     return f.arrayBuffer().then(function(buf){
       var v=new DataView(buf),u=new Uint8Array(buf),e=-1,i,list=[];
       for(i=u.length-22;i>=Math.max(0,u.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
@@ -44,11 +67,11 @@ var PM=(function(){
       for(i=0;i<n;i++){var m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true),nm=dec.decode(u.subarray(p+46,p+46+nl));
         if(/\.cube$/i.test(nm)&&!/__MACOSX|(^|\/)\._/.test(nm))list.push({nm:nm,m:m,cs:cs,off:off});p+=46+nl+xl+cl}
       if(!list.length)throw new Error('nocube');
-      var it=list[0],lh=it.off,data=u.subarray(lh+30+v.getUint16(lh+26,true)+v.getUint16(lh+28,true));data=data.subarray(0,it.cs);
-      var txt;if(it.m===0)txt=Promise.resolve(dec.decode(data));
-      else if(it.m===8&&typeof DecompressionStream!=='undefined')txt=new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-      else throw new Error('old');
-      return txt.then(function(t){return{name:base(it.nm),text:t}});
+      return Promise.all(list.map(function(it){var lh=it.off,data=u.subarray(lh+30+v.getUint16(lh+26,true)+v.getUint16(lh+28,true));data=data.subarray(0,it.cs);
+        var txt;if(it.m===0)txt=Promise.resolve(dec.decode(data));
+        else if(it.m===8&&typeof DecompressionStream!=='undefined')txt=new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+        else throw new Error('old');
+        return txt.then(function(t){return{name:niceName(it.nm),text:t}})}));
     });
   }
   function lutName(){var l=loadLut();return l?l.name:''}
@@ -192,5 +215,5 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile,useLut:useLut,removeLut:removeLut,lutList:lutList,addLutFiles:addLutFiles,lutPicker:lutPicker};
 })();

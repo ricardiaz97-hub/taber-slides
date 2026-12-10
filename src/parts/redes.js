@@ -1265,11 +1265,7 @@ var RD=(function(){
     return out;
   }
   function lutBox(){
-    var name=PM.lutName(),inp=h('input',{type:'file',accept:'.cube,.zip',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;PM.readLutFile(f).then(function(r){PM.setLut(r.name,r.text);bakeCache={};API.toast('LUT cargado: '+r.name);drawSide();later(0)}).catch(function(er){API.toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
-    return h('div',{class:'u-field'},h('span',{class:'u-lab'},'LUT de cine'),
-      h('p',{class:'u-help'},name?('Cargado: '+name+'. Se guarda en esta computadora.'):'Carga una vez el LUT: el .cube o el .zip tal cual lo descargaste. Sin LUT se aplica solo el toque verde.'),
-      inp,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){inp.click()}},name?'Cambiar LUT':'Cargar LUT (.cube o .zip)'),
-        name?h('button',{class:'u-btn sm',type:'button',onclick:function(){PM.clearLut();bakeCache={};drawSide();later(0)}},'Quitar'):null));
+    return h('div',{class:'u-field'},h('span',{class:'u-lab'},'LUT de cine'),PM.lutPicker(h,function(){bakeCache={};drawSide();later(0)},API.toast));
   }
   function drawPhotos(){
     el.thumbs.innerHTML='';

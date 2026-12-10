@@ -735,11 +735,9 @@ function pmSlider(label,key,help){
   return h('div',{class:'u-field'},h('label',{for:'pm-'+key},label,out),inp,help?h('p',{class:'u-help'},help):null);
 }
 function pmLookSec(){
-  var name=PM.lutName(),file=h('input',{type:'file',accept:'.cube,.zip',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;PM.readLutFile(f).then(function(r){PM.setLut(r.name,r.text);toast('LUT cargado: '+r.name);renderAll(false)}).catch(function(er){toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
   var L=PM.lookOf(P);
   return sec('Color de las fotos · Cine Verde',[
-    h('p',{class:'u-help'},name?('LUT cargado: '+name+'. Queda guardado en esta computadora.'):'Carga una vez el LUT: el .cube o el .zip tal cual lo descargaste. Sin LUT se aplica solo el toque verde.'),
-    file,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},name?'Cambiar LUT':'Cargar LUT (.cube o .zip)'),name?h('button',{class:'u-btn sm',type:'button',onclick:function(){PM.clearLut();renderAll(false)}},'Quitar LUT'):null),
+    PM.lutPicker(h,function(){renderAll(false)},toast),
     pmSlider('LUT','lut','60 % es el valor del manual.'),
     pmSlider('Toque verde','verde','35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'),
     h('label',{class:'u-chk',for:'pm-dest'},h('input',{type:'checkbox',id:'pm-dest',checked:L.destello,onchange:function(e){P.pmLook=P.pmLook||{};P.pmLook.destello=e.target.checked;scheduleSave();renderAll(false)}}),'Destello en las fotos'),
