@@ -32,6 +32,25 @@ var PM=(function(){
   function loadLut(){if(lutObj!==null)return lutObj;try{var j=JSON.parse(localStorage.getItem(LUTKEY)||'null');lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
   function setLut(name,text){var c=parseCube(text);lutObj={name:name,size:c.size,data:c.data};try{localStorage.setItem(LUTKEY,JSON.stringify({name:name,size:c.size,data:b64(c.data)}))}catch(e){}clearCache();return lutObj}
   function clearLut(){lutObj=false;try{localStorage.removeItem(LUTKEY)}catch(e){}clearCache()}
+  /* Lee un .cube o un .zip con .cube dentro (sin descomprimir a mano). Prefiere .cube sobre .3dl y evita __MACOSX. */
+  function readLutFile(f){
+    var base=function(n){return n.replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'')};
+    if(!/\.zip$/i.test(f.name))return f.text().then(function(t){return{name:base(f.name),text:t}});
+    return f.arrayBuffer().then(function(buf){
+      var v=new DataView(buf),u=new Uint8Array(buf),e=-1,i,list=[];
+      for(i=u.length-22;i>=Math.max(0,u.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+      if(e<0)throw new Error('zip');
+      var n=v.getUint16(e+10,true),p=v.getUint32(e+16,true),dec=new TextDecoder();
+      for(i=0;i<n;i++){var m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true),nm=dec.decode(u.subarray(p+46,p+46+nl));
+        if(/\.cube$/i.test(nm)&&!/__MACOSX|(^|\/)\._/.test(nm))list.push({nm:nm,m:m,cs:cs,off:off});p+=46+nl+xl+cl}
+      if(!list.length)throw new Error('nocube');
+      var it=list[0],lh=it.off,data=u.subarray(lh+30+v.getUint16(lh+26,true)+v.getUint16(lh+28,true));data=data.subarray(0,it.cs);
+      var txt;if(it.m===0)txt=Promise.resolve(dec.decode(data));
+      else if(it.m===8&&typeof DecompressionStream!=='undefined')txt=new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      else throw new Error('old');
+      return txt.then(function(t){return{name:base(it.nm),text:t}});
+    });
+  }
   function lutName(){var l=loadLut();return l?l.name:''}
 
   /* ---------- Cine Verde (un solo recorrido por los píxeles) ---------- */
@@ -173,5 +192,5 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile};
 })();

@@ -1915,6 +1915,25 @@ var PM=(function(){
   function loadLut(){if(lutObj!==null)return lutObj;try{var j=JSON.parse(localStorage.getItem(LUTKEY)||'null');lutObj=j?{name:j.name,size:j.size,data:unb64(j.data)}:false}catch(e){lutObj=false}return lutObj}
   function setLut(name,text){var c=parseCube(text);lutObj={name:name,size:c.size,data:c.data};try{localStorage.setItem(LUTKEY,JSON.stringify({name:name,size:c.size,data:b64(c.data)}))}catch(e){}clearCache();return lutObj}
   function clearLut(){lutObj=false;try{localStorage.removeItem(LUTKEY)}catch(e){}clearCache()}
+  /* Lee un .cube o un .zip con .cube dentro (sin descomprimir a mano). Prefiere .cube sobre .3dl y evita __MACOSX. */
+  function readLutFile(f){
+    var base=function(n){return n.replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'')};
+    if(!/\.zip$/i.test(f.name))return f.text().then(function(t){return{name:base(f.name),text:t}});
+    return f.arrayBuffer().then(function(buf){
+      var v=new DataView(buf),u=new Uint8Array(buf),e=-1,i,list=[];
+      for(i=u.length-22;i>=Math.max(0,u.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+      if(e<0)throw new Error('zip');
+      var n=v.getUint16(e+10,true),p=v.getUint32(e+16,true),dec=new TextDecoder();
+      for(i=0;i<n;i++){var m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true),nm=dec.decode(u.subarray(p+46,p+46+nl));
+        if(/\.cube$/i.test(nm)&&!/__MACOSX|(^|\/)\._/.test(nm))list.push({nm:nm,m:m,cs:cs,off:off});p+=46+nl+xl+cl}
+      if(!list.length)throw new Error('nocube');
+      var it=list[0],lh=it.off,data=u.subarray(lh+30+v.getUint16(lh+26,true)+v.getUint16(lh+28,true));data=data.subarray(0,it.cs);
+      var txt;if(it.m===0)txt=Promise.resolve(dec.decode(data));
+      else if(it.m===8&&typeof DecompressionStream!=='undefined')txt=new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      else throw new Error('old');
+      return txt.then(function(t){return{name:base(it.nm),text:t}});
+    });
+  }
   function lutName(){var l=loadLut();return l?l.name:''}
 
   /* ---------- Cine Verde (un solo recorrido por los píxeles) ---------- */
@@ -2056,7 +2075,7 @@ var PM=(function(){
 
   return {LOOK0:LOOK0,lookOf:lookOf,bake:bake,bakeURL:bakeURL,get:get,whenIdle:whenIdle,pending:function(){return pending},
           lastFor:function(src){return lastBy[hash(src)]||null},onProgress:function(f){listeners.push(f)},
-          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube};
+          setLut:setLut,clearLut:clearLut,lutName:lutName,parseCube:parseCube,readLutFile:readLutFile};
 })();
 
 (function(){
@@ -2796,11 +2815,11 @@ function pmSlider(label,key,help){
   return h('div',{class:'u-field'},h('label',{for:'pm-'+key},label,out),inp,help?h('p',{class:'u-help'},help):null);
 }
 function pmLookSec(){
-  var name=PM.lutName(),file=h('input',{type:'file',accept:'.cube',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){try{PM.setLut(f.name.replace(/\.cube$/i,''),t);toast('LUT cargado: '+f.name);renderAll(false)}catch(er){toast('Ese archivo no parece un LUT .cube válido.')}})}});
+  var name=PM.lutName(),file=h('input',{type:'file',accept:'.cube,.zip',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;PM.readLutFile(f).then(function(r){PM.setLut(r.name,r.text);toast('LUT cargado: '+r.name);renderAll(false)}).catch(function(er){toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
   var L=PM.lookOf(P);
   return sec('Color de las fotos · Cine Verde',[
-    h('p',{class:'u-help'},name?('LUT cargado: '+name+'. Queda guardado en esta computadora.'):'Carga una vez el archivo «Colorify Cinematic Standard LUT.cube». Sin LUT se aplica solo el toque verde.'),
-    file,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},name?'Cambiar LUT':'Cargar LUT (.cube)'),name?h('button',{class:'u-btn sm',type:'button',onclick:function(){PM.clearLut();renderAll(false)}},'Quitar LUT'):null),
+    h('p',{class:'u-help'},name?('LUT cargado: '+name+'. Queda guardado en esta computadora.'):'Carga una vez el LUT: el .cube o el .zip tal cual lo descargaste. Sin LUT se aplica solo el toque verde.'),
+    file,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},name?'Cambiar LUT':'Cargar LUT (.cube o .zip)'),name?h('button',{class:'u-btn sm',type:'button',onclick:function(){PM.clearLut();renderAll(false)}},'Quitar LUT'):null),
     pmSlider('LUT','lut','60 % es el valor del manual.'),
     pmSlider('Toque verde','verde','35 % es el valor del manual. Si una cara se ve verde o gris, bájalo.'),
     h('label',{class:'u-chk',for:'pm-dest'},h('input',{type:'checkbox',id:'pm-dest',checked:L.destello,onchange:function(e){P.pmLook=P.pmLook||{};P.pmLook.destello=e.target.checked;scheduleSave();renderAll(false)}}),'Destello en las fotos'),
@@ -6097,10 +6116,10 @@ var RD=(function(){
     return out;
   }
   function lutBox(){
-    var name=PM.lutName(),inp=h('input',{type:'file',accept:'.cube',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){try{PM.setLut(f.name.replace(/\.cube$/i,''),t);bakeCache={};API.toast('LUT cargado: '+f.name);drawSide();later(0)}catch(er){API.toast('Ese archivo no parece un LUT .cube válido.')}})}});
+    var name=PM.lutName(),inp=h('input',{type:'file',accept:'.cube,.zip',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;PM.readLutFile(f).then(function(r){PM.setLut(r.name,r.text);bakeCache={};API.toast('LUT cargado: '+r.name);drawSide();later(0)}).catch(function(er){API.toast(er&&er.message==='old'?'Este navegador no abre ese ZIP: usa Chrome actualizado o el .cube suelto.':'Ese archivo no trae un LUT .cube válido.')})}});
     return h('div',{class:'u-field'},h('span',{class:'u-lab'},'LUT de cine'),
-      h('p',{class:'u-help'},name?('Cargado: '+name+'. Se guarda en esta computadora.'):'Carga una vez el archivo «Colorify Cinematic Standard LUT.cube». Sin LUT se aplica solo el toque verde.'),
-      inp,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){inp.click()}},name?'Cambiar LUT':'Cargar LUT (.cube)'),
+      h('p',{class:'u-help'},name?('Cargado: '+name+'. Se guarda en esta computadora.'):'Carga una vez el LUT: el .cube o el .zip tal cual lo descargaste. Sin LUT se aplica solo el toque verde.'),
+      inp,h('div',{class:'u-row'},h('button',{class:'u-btn sm',type:'button',onclick:function(){inp.click()}},name?'Cambiar LUT':'Cargar LUT (.cube o .zip)'),
         name?h('button',{class:'u-btn sm',type:'button',onclick:function(){PM.clearLut();bakeCache={};drawSide();later(0)}},'Quitar'):null));
   }
   function drawPhotos(){
