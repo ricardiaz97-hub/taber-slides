@@ -1950,7 +1950,14 @@ var PM=(function(){
   /* Nombre bonito: «Presetpro - Kodak Color» → «Kodak Color» */
   function niceName(n){return String(n).replace(/^.*[\\\/]/,'').replace(/\.cube$/i,'').replace(/^(presetpro|preset pro)\s*[-–]\s*/i,'').trim()||'LUT'}
   /* Carga uno o varios archivos (.cube o .zip con uno o varios .cube). Devuelve los nombres agregados. */
-  function addLutFiles(files,st){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){setLut(r.name,r.text,st);names.push(r.name)})})})},Promise.resolve()).then(function(){return names})}
+  function addLutFiles(files,st){var names=[];return Array.prototype.reduce.call(files,function(pr,f){return pr.then(function(){return readLutFile(f).then(function(rs){rs.forEach(function(r){addOnly(r.name,r.text);names.push(r.name)})})})},Promise.resolve()).then(function(){
+      /* uno solo: se aplica en este estilo. Varios: cada uno a su lugar (Cine Verde a Permanecemos; Firmes toma Kodak solo) */
+      var L=loadLib(),pre=/kodak|brooklyn|presetpro/i;
+      if(names.length===1)useLut(names[0],st);
+      else{if(!L.active){var cv=names.filter(function(n){return !pre.test(n)});if(cv.length)L.active=cv[0]}
+        saveLib()}
+      return names})}
+  function addOnly(name,text){var c=parseCube(text),L=loadLib();L.list=L.list.filter(function(x){return x.name!==name});L.list.push({name:name,size:c.size,data:b64(c.data)})}
   /* Selector: Sin LUT | Kodak Color | Brooklyn | + Agregar. h = creador de elementos de la app. */
   function lutPicker(h,changed,toast,st){
     var L=loadLib(),cur=lutFor(st),inp=h('input',{type:'file',accept:'.cube,.zip',multiple:true,hidden:true,onchange:function(e){var fs=e.target.files;if(!fs||!fs.length)return;
