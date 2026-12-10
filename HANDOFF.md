@@ -1,6 +1,6 @@
 # Handoff · Taber Slides + Taber Screens
 
-Estado al 8 de diciembre de 2026. Para seguir trabajando (por ejemplo en Claude Code) sin perder el contexto.
+Estado al 10 de diciembre de 2026. Para seguir trabajando (por ejemplo en Claude Code) sin perder el contexto.
 
 ## Qué es
 
