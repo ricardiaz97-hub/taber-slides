@@ -851,12 +851,48 @@ var RD=(function(){
     render(scale).then(function(cv){el.cv.width=cv.width;el.cv.height=cv.height;el.cv.getContext('2d').drawImage(cv,0,0);el.state.textContent=''})
       .catch(function(){el.state.textContent='No se pudo procesar la foto.'}).then(function(){busy=false;placeSel()});
   }
-  function download(i){
+  function fileBase(){return ((S.title||'Taber').replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'').trim()||'Taber')}
+  function pngOf(i){
     var p=photos[i==null?cur:i]||item();
     return render(1,p).then(function(cv){return new Promise(function(res){cv.toBlob(function(b){
-      var a=document.createElement('a'),n=((S.title||'Taber').replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'').trim()||'Taber')+' '+FMT[S.fmt].name.replace(/[^A-Za-z0-9 ]/g,'')+' '+PRESETS[presetOf(p)].name.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'')+' '+((i==null?cur:i)+1)+'.png';
-      a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);res()},'image/png')})});
+      res({name:fileBase()+' '+FMT[S.fmt].name.replace(/[^A-Za-z0-9 ]/g,'')+' '+PRESETS[presetOf(p)].name.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'')+' '+((i==null?cur:i)+1)+'.png',blob:b})},'image/png')})});
   }
+  function saveBlob(b,name){return new Promise(function(res){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();res()},1500)})}
+  function download(i){return pngOf(i).then(function(f){return saveBlob(f.blob,f.name)})}
+  /* ---------- ZIP: varias imágenes en un solo archivo (más cómodo en el celular) ----------
+     Sin compresión, porque las PNG ya vienen comprimidas. Sin librerías. */
+  var CRCT=null;
+  function crc32(u8){
+    if(!CRCT){CRCT=new Uint32Array(256);for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRCT[n]=c>>>0}}
+    var r=0xFFFFFFFF;for(var i=0;i<u8.length;i++)r=CRCT[(r^u8[i])&255]^(r>>>8);return (r^0xFFFFFFFF)>>>0;
+  }
+  function bytesOf(b){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(new Uint8Array(fr.result))};fr.onerror=rej;fr.readAsArrayBuffer(b)})}
+  function makeZip(files){
+    var enc=new TextEncoder(),parts=[],central=[],off=0,used={},now=new Date();
+    var tm=((now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1))&0xFFFF,dt=(((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate())&0xFFFF;
+    files.forEach(function(f){
+      var name=f.name,n=2;while(used[name])name=f.name.replace(/(\.[^.]+)?$/,' ('+(n++)+')$1');used[name]=1;
+      /* sin tildes ni ñ dentro del ZIP: el Windows viejo de la iglesia las muestra mal */
+      var nm=enc.encode(name.normalize('NFD').replace(/[\u0300-\u036f]/g,'')),d=f.data,crc=crc32(d);
+      var L=new DataView(new ArrayBuffer(30));L.setUint32(0,0x04034b50,true);L.setUint16(4,20,true);L.setUint16(6,0x0800,true);L.setUint16(10,tm,true);L.setUint16(12,dt,true);L.setUint32(14,crc,true);L.setUint32(18,d.length,true);L.setUint32(22,d.length,true);L.setUint16(26,nm.length,true);
+      var C=new DataView(new ArrayBuffer(46));C.setUint32(0,0x02014b50,true);C.setUint16(4,20,true);C.setUint16(6,20,true);C.setUint16(8,0x0800,true);C.setUint16(12,tm,true);C.setUint16(14,dt,true);C.setUint32(16,crc,true);C.setUint32(20,d.length,true);C.setUint32(24,d.length,true);C.setUint16(28,nm.length,true);C.setUint32(42,off,true);
+      parts.push(L.buffer,nm,d);central.push(C.buffer,nm);off+=30+nm.length+d.length;
+    });
+    var cs=central.reduce(function(a,x){return a+x.byteLength},0),E=new DataView(new ArrayBuffer(22));
+    E.setUint32(0,0x06054b50,true);E.setUint16(8,files.length,true);E.setUint16(10,files.length,true);E.setUint32(12,cs,true);E.setUint32(16,off,true);
+    return new Blob(parts.concat(central,[E.buffer]),{type:'application/zip'});
+  }
+  /* list = [{name, blob}] → un .zip descargado */
+  function downloadZip(list,name){
+    return list.reduce(function(pr,f){return pr.then(function(acc){return bytesOf(f.blob).then(function(u){acc.push({name:f.name,data:u});return acc})})},Promise.resolve([]))
+      .then(function(files){return saveBlob(makeZip(files),name+'.zip')});
+  }
+  function downloadAll(){
+    var list=[];
+    return photos.reduce(function(pr,_,i){return pr.then(function(){return pngOf(i).then(function(f){list.push(f)})})},Promise.resolve())
+      .then(function(){return downloadZip(list,fileBase()+' '+FMT[S.fmt].name.replace(/[^A-Za-z0-9 ]/g,''))}).then(function(){return list.length});
+  }
+
 
   /* ---------- Recorte de personas ----------
      Usa el mismo recorte de Resplandor (RS.personMask, MediaPipe; necesita internet la primera vez).
@@ -1266,13 +1302,18 @@ var RD=(function(){
         if(carSel===i){x.save();x.strokeStyle=TH.acc;x.lineWidth=4;x.strokeRect(X+2,Y+2,r.W-4,r.H-4);x.restore()}}placeSel()});
   }
   function downloadCar(only){
-    return renderCar(1).then(function(r){var base=((S.title||'Taber').replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9 ]/g,'').trim()||'Taber')+' carrusel ';
-      var seq=Promise.resolve();
+    return renderCar(1).then(function(r){var base=fileBase()+' carrusel ';
+      var list=[],seq=Promise.resolve();
       for(var i=0;i<r.N;i++)if(only==null||only===i)(function(i){seq=seq.then(function(){var c2=document.createElement('canvas');c2.width=r.W;c2.height=r.H;c2.getContext('2d').drawImage(r.cv,i*r.W,0,r.W,r.H,0,0,r.W,r.H);
-        return new Promise(function(res){c2.toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=base+String(i+1).padStart(2,'0')+'.png';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();res()},350)},'image/png')})})})(i);
-      return seq.then(function(){return only==null?r.N:1});
+        return new Promise(function(res){c2.toBlob(function(b){list.push({name:base+String(i+1).padStart(2,'0')+'.png',blob:b});res()},'image/png')})})})(i);
+      /* el carrusel completo baja en un solo ZIP; un slide solo baja como PNG */
+      return seq.then(function(){
+        if(only!=null)return saveBlob(list[0].blob,list[0].name).then(function(){return 1});
+        return downloadZip(list,base.trim()).then(function(){return r.N});
+      });
     });
   }
+
   function setCr(sl,j,o){var P=carPlan()[C_idx(sl)],q=P&&P.ph[j];sl.cr=sl.cr||[];sl.cr[j]=Object.assign({fx:q?q.fx:.5,fy:q?q.fy:.4,zoom:q&&q.zoom||1},sl.cr[j]||{},o);save()}
   function C_idx(sl){return car().slides.indexOf(sl)}
   /* panel del carrusel */
@@ -1778,8 +1819,8 @@ var RD=(function(){
     el.rail=h('nav',{class:'cv-rail','aria-label':'Herramientas'});
     el.cv=h('canvas',{class:'rd-cv','aria-label':'Vista previa: arrastra para mover la foto'});
     el.zv=h('output',{class:'rd-zv'},'—');el.state=h('div',{class:'u-status',role:'status','aria-live':'polite'});
-    el.dl1=h('button',{class:'u-btn pri',type:'button',onclick:function(){if(isCar()){API.toast('Preparando el carrusel en alta…');downloadCar().then(function(n){API.toast('Listo: '+n+' imágenes del carrusel')});return}if(!photos.length&&!PRESETS[presetOf(item())].noPhoto){API.toast('Primero elige una foto (o usa el diseño «Degradado», que no la necesita).');return}API.toast('Preparando la imagen en alta…');download().then(function(){API.toast('Listo: imagen descargada')})}},'Descargar PNG');
-    el.dl2=h('button',{class:'u-btn',type:'button',onclick:function(){if(photos.length<2){API.toast('Esto es para cuando eliges varias fotos.');return}API.toast('Preparando '+photos.length+' imágenes…');photos.reduce(function(pr,_,i){return pr.then(function(){return download(i)})},Promise.resolve()).then(function(){API.toast('Listo: '+photos.length+' imágenes descargadas')})}},'Descargar todas');
+    el.dl1=h('button',{class:'u-btn pri',type:'button',onclick:function(){if(isCar()){API.toast('Preparando el carrusel en alta…');downloadCar().then(function(n){API.toast('Listo: '+n+' imágenes del carrusel en un solo ZIP')},function(){API.toast('No se pudo armar el ZIP. Intenta de nuevo.')});return}if(!photos.length&&!PRESETS[presetOf(item())].noPhoto){API.toast('Primero elige una foto (o usa el diseño «Degradado», que no la necesita).');return}API.toast('Preparando la imagen en alta…');download().then(function(){API.toast('Listo: imagen descargada')})}},'Descargar PNG');
+    el.dl2=h('button',{class:'u-btn',type:'button',onclick:function(){if(photos.length<2){API.toast('Esto es para cuando eliges varias fotos.');return}API.toast('Preparando '+photos.length+' imágenes en un ZIP…');downloadAll().then(function(n){API.toast('Listo: '+n+' imágenes en un solo ZIP')},function(){API.toast('No se pudo armar el ZIP. Intenta de nuevo.')})}},'Descargar todas');
     el.tools=h('div',{class:'rd-tools'},h('span',{class:'rd-hint'},'Arrastra la foto para moverla'),
       h('div',{class:'rd-zoom'},h('button',{class:'u-btn sm',type:'button','aria-label':'Alejar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)/1.15,true)}},'−'),el.zv,
         h('button',{class:'u-btn sm',type:'button','aria-label':'Acercar',onclick:function(){var p=photos[cur];if(p)setZoom((p.zoom||1)*1.15,true)}},'+'),
@@ -1812,7 +1853,30 @@ var RD=(function(){
     drawFmt();drawPhotos();drawSide();bindDrag();drawZoom();
   }
   PM.onLuts(function(){bakeCache={};if(el.cv){drawSide();later(0)}});
+  /* Desde Anuncios («Historia o post»): una imagen nueva con los datos del anuncio. Es una opción: Anuncios no cambia.
+     o = {fmt, title, date, hora, place, sub, verse, ref, photo, fx, fy, preset} */
+  function fromAnuncio(o){
+    o=o||{};
+    var ready=o.photo?new Promise(function(res){var im=new Image();im.onload=function(){res({w:im.naturalWidth,h:im.naturalHeight})};im.onerror=function(){res(null)};im.src=o.photo}):Promise.resolve(null);
+    return ready.then(function(dim){
+      if(!el.cv)build();
+      S.mode='una';carFocus=-1;S.fmt=FMT[o.fmt]?o.fmt:'historia';
+      S.title=o.title||'';S.date=o.date||'';S.hora=o.hora||'';S.sub=o.sub||'';
+      if(o.verse!=null)S.verse=o.verse;if(o.ref!=null)S.ref=o.ref;
+      if(dim){
+        /* con foto: diseño Evento (o Versículo); la hora y el lugar van juntos en la línea de abajo */
+        S.place=[o.hora,o.place].filter(Boolean).join(' · ');
+        photos.push({src:o.photo,iw:dim.w,ih:dim.h,zoom:1,fx:o.fx!=null?+o.fx:.5,fy:o.fy!=null?+o.fy:.42,name:'Anuncio',preset:PRESETS[o.preset]?o.preset:'evento',o:{}});
+        cur=photos.length-1;
+      }else{
+        /* sin foto: Degradado, que no la necesita y tiene campos para la hora y el lugar */
+        S.place=o.place||'';draft.preset='degradado';draft.o={};cur=-1;
+      }
+      save();bakeCache={};
+      drawFmt();drawPhotos();drawFocus();drawSide();drawZoom();later(0);
+    });
+  }
   function show(on){if(!el.cv)build();document.getElementById('rdStudio').hidden=!on;if(on)later(0)}
   function setStyle(k){if(!STY[k]||S.style===k)return;S.style=k;save();bakeCache={};if(el.side){drawSide();drawFmt();later(0)}}
-  return {show:show,setStyle:setStyle,FMT:FMT,PRESETS:PRESETS,_test:{render:render,renderCar:renderCar,mode:function(m){S.mode=m;drawFmt();drawSide();later(0)},car:function(o){Object.assign(car(),o);drawSide();later(0)},setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}}};
+  return {show:show,setStyle:setStyle,fromAnuncio:fromAnuncio,FMT:FMT,PRESETS:PRESETS,_test:{render:render,renderCar:renderCar,mode:function(m){S.mode=m;drawFmt();drawSide();later(0)},car:function(o){Object.assign(car(),o);drawSide();later(0)},setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}}};
 })();

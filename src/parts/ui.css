@@ -173,3 +173,7 @@ h4.u-lab{margin:10px 0 4px}
 .u-focus{position:relative;cursor:crosshair;overflow:hidden;box-shadow:inset 0 0 0 1px var(--ui-line);background:#000}
 .u-focus img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain;margin:0 auto}
 .u-dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.5),0 0 14px rgba(255,170,90,.9);pointer-events:none}
+/* «Historia o post» desde un anuncio: tres opciones grandes en el diálogo */
+.so-opts{display:grid;gap:10px;margin-top:14px}
+body .u-dlg .so-opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;text-align:left;padding:14px 16px;line-height:1.25;white-space:normal}
+body .u-dlg .so-opt small{font-weight:400;font-size:12px;letter-spacing:0;text-transform:none;opacity:.75}

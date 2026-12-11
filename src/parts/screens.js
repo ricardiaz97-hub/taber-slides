@@ -482,6 +482,8 @@ function build(){
   buildSide();drawLib();drawCards();
   document.addEventListener('keydown',keys);
 }
+/* Anuncios usa esto para abrir Redes con un anuncio («Historia o post») */
+window.TS_setMode=function(m){setMode(m)};
 function setMode(m){
   var on=m==='pantallas',rd=m==='redes';
   [].forEach.call(document.querySelectorAll('.ts-seg button'),function(b){b.setAttribute('aria-selected',b.getAttribute('data-m')===m?'true':'false')});

@@ -602,6 +602,7 @@ function renderPreview(anim){
   rt.refresh();rt.fit();
   if(phUI){phUI.hov.hidden=true;requestAnimationFrame(phPlace)}
   $('#count').textContent=String(cur+1).padStart(2,'0')+' / '+String(P.slides.length).padStart(2,'0');
+  var bs=$('#bSocial');if(bs)bs.hidden=!socialOK(s);
 }
 
 /* ===== Lista de diapositivas ===== */
@@ -1264,9 +1265,61 @@ function openWA(){
     else{cur=P.slides.length;slides.forEach(function(s){P.slides.push(s)})}
     tab='slide';close();scheduleSave();renderAll(true);toast(slides.length+(slides.length===1?' diapositiva creada':' diapositivas creadas')+(withPhoto?' ('+withPhoto+' con foto)':'')+'. Revisa cada una y ajusta lo que haga falta.');
   });
-  close=dlg('Pegar anuncios de WhatsApp',h('div',{class:'wa'},h('p',{},'Copia el mensaje completo de WhatsApp y pégalo aquí. Separé cada anuncio por título o por línea en blanco y adiviné el tipo de diapositiva y la fecha de vencimiento.'),ta,h('div',{class:'u-field'},h('span',{class:'u-lab'},'Lo que encontré'),out),photosField,h('div',{class:'u-field'},h('span',{class:'u-lab'},'¿Dónde lo agrego?'),mode)),
+  close=dlg('Pegar anuncios de WhatsApp',h('div',{class:'wa'},h('p',{},'Copia el mensaje completo de WhatsApp y pégalo aquí. Separé cada anuncio por título o por línea en blanco y adiviné el tipo de diapositiva y la fecha de vencimiento.'),h('p',{class:'u-help'},'Opcional: después, cualquier anuncio se puede convertir en historia o post con el botón «Historia o post» de arriba.'),ta,h('div',{class:'u-field'},h('span',{class:'u-lab'},'Lo que encontré'),out),photosField,h('div',{class:'u-field'},h('span',{class:'u-lab'},'¿Dónde lo agrego?'),mode)),
     [h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar'),go]);
   draw();ta.focus();
+}
+
+/* ===== Historia o post desde un anuncio (opcional) =====
+   Un botón en la barra de arriba del editor. Si nadie lo toca, Anuncios sigue igual.
+   Lleva el título, la fecha, la hora, el lugar y la foto del anuncio a Redes, con el diseño Evento ya lleno. */
+var SOCIAL_SKIP={agenda:1,horario:1,redes:1,menu:1,bienvenida:1};
+function socialOK(s){return !!(s&&TYPES[s.type]&&!SOCIAL_SKIP[s.type]&&(s.d.title||s.d.texto))}
+function socialPhoto(s){
+  var T=TYPES[s.type],k=PHOTO_FIELD[s.type];
+  if(k&&s.d[k])return s.d[k];
+  var f=(T.fields||[]).filter(function(x){return x.t==='image'&&!x.logo&&s.d[x.k]})[0];
+  return f?s.d[f.k]:null;
+}
+/* Saca los datos del anuncio en el formato de Redes: / parte renglones y *asteriscos* marcan el acento */
+function socialData(s){
+  var d=s.d,txt=function(v){return String(v==null?'':v)};
+  var title=txt(d.title||d.label||'').replace(/\s*\n\s*/g,' / ').trim();
+  var iso=s.until||guessSlideDate(s),date='';
+  if(iso){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);if(m){var dw=new Date(+m[1],+m[2]-1,+m[3]).getDay();date=cap(DIAS[dw])+' '+niceDate(iso)}}
+  var all=[d.badge,d.hora,d.fecha,d.facts,d.detalle,d.sub,d.label].map(txt).join('\n').replace(/\*/g,'');
+  var tm=findTime(all),hora=tm?tm.text:'';
+  var cand=[];
+  [d.facts,d.detalle,d.fecha].forEach(function(v){txt(v).replace(/\*/g,'').split(/\n|\s·\s/).forEach(function(l){l=l.trim();if(l)cand.push(l)})});
+  cand=cand.map(function(l){return l.replace(/^(lugar|direcci[oó]n|d[oó]nde)\s*:\s*/i,'')}).filter(function(l){
+    if(findDate(l)||findTime(l))return false;
+    if(/^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)s?$/i.test(l))return false;
+    return l.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ0-9]/g,'').length>5&&noAcc(l)!==noAcc(plain(title).replace(/\s*\/\s*/g,' '));
+  });
+  /* primero lo que suena a lugar; si no hay, el primer dato que no sea una exclamación */
+  var place=cand.filter(function(l){return /^(en|lugar|local|sede|templo|iglesia|casa|parque|auditorio|sal[oó]n|cancha|direcci)\b/i.test(noAcc(l))})[0]||cand.filter(function(l){return !/^[¡!]/.test(l)})[0]||'';
+  var sub=txt(s.eyebrow||'').trim();if(noAcc(sub)===noAcc(plain(title).replace(/\s*\/\s*/g,' ')))sub='';
+  var o={title:title,date:date,hora:hora,place:place,sub:sub,photo:socialPhoto(s),fx:d.fx,fy:d.fy};
+  if(s.type==='versiculo'){o.verse=txt(d.texto).replace(/\s*\n\s*/g,' ');o.ref=txt(d.ref).toUpperCase();o.title=txt(d.ref);o.preset='versiculo'}
+  return o;
+}
+function openSocial(){
+  var s=P.slides[cur];
+  if(!socialOK(s)){toast('Esta diapositiva no se puede convertir en historia o post. Prueba con un anuncio que tenga título.');return}
+  if(!window.TS_setMode||!window.RD||!RD.fromAnuncio){toast('Redes no está disponible en esta ventana.');return}
+  var close;
+  function go(fmt){
+    close();var o=socialData(s);o.fmt=fmt;
+    RD.fromAnuncio(o).then(function(){
+      TS_setMode('redes');
+      toast('Listo: «'+label(s)+'» ya está en Redes. Cambia el diseño si quieres y descárgala.');
+    },function(){toast('No se pudo preparar la publicación. Intenta de nuevo.')});
+  }
+  function opt(fmt,t,sub){return h('button',{class:'u-btn so-opt',type:'button',onclick:function(){go(fmt)}},h('b',{},t),h('small',{},sub))}
+  close=dlg('Hacer historia o post',h('div',{class:'so'},
+    h('p',{},'Se abre Redes con este anuncio ya lleno: título, fecha, hora, lugar'+(socialPhoto(s)?' y su foto':'')+'. Tus diapositivas no cambian.'),
+    h('div',{class:'so-opts'},opt('historia','Historia','Vertical 9:16, con el texto lejos de los botones de la red'),opt('post','Post 4:5','Vertical, el más común en el feed'),opt('cuadrado','Post cuadrado','1:1'))),
+    [h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar')],true);
 }
 
 /* ===== Puente con Taber Screens (screens.js) ===== */
@@ -1295,6 +1348,7 @@ function boot(){
   $('#pname').addEventListener('input',function(e){P.name=e.target.value||'Mis diapositivas';scheduleSave()});
   $('#bAdd').addEventListener('click',openAdd);
   $('#bWa').addEventListener('click',openWA);
+  if($('#bSocial'))$('#bSocial').addEventListener('click',openSocial);
   $('#bReview').addEventListener('click',openReview);
   $('#bNew').addEventListener('click',openNew);
   $('#bOpen').addEventListener('click',openProject);
