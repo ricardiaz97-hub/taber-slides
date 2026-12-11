@@ -286,6 +286,16 @@ var TYPES={
     fields:[{k:'label',t:'text',label:'Texto pequeño de arriba'},{k:'title',t:'area',rows:3,label:'Título del mensaje',help:RICH},{k:'texto',t:'area',rows:5,label:'Texto al lado',help:'Deja una línea en blanco para separar párrafos.'},SIZE_F,{k:'bg',t:'image',label:'Foto de fondo (opcional)'}],
     render:function(d){var ps=String(d.texto||'').split(/\n\s*\n/).map(function(p){return p.trim()}).filter(Boolean);
       return bg(d.bg)+(d.label?'<div class="t-label in" style="--i:0">'+E(d.label)+'</div>':'')+'<div class="pl-split pl-t"><h1 class="t-mega in" style="--i:1;'+szv(d,'mega',{l:140,m:116,s:92})+'">'+R(d.title)+'</h1><div class="pl-txt">'+ps.map(function(p,i){return '<p class="in" style="--i:'+(i+2)+'">'+E(p)+'</p>'}).join('')+'</div></div>'}},
+  navidad:{name:'Cultos de Navidad y fin de año',desc:'Agenda de diciembre: cada culto con su día en grande, nombre y hora, con destellos de estrella.',eyebrow:'',accent:'',cls:'',
+    def:function(){return {label:'Diciembre en Taber',title:'Navidad\ncon *Jesús*',items:[{d:'24',t:'Nochebuena',txt:'Jueves · 7:00 p. m. · Culto de velas'},{d:'25',t:'Navidad',txt:'Viernes · 11:00 a. m.'},{d:'31',t:'Fin de año',txt:'Jueves · 9:00 p. m. · Damos gracias'}],nota:'Invita a tu familia',size:'m',bg:null}},
+    fields:[{k:'label',t:'text',label:'Texto pequeño de arriba'},{k:'title',t:'area',rows:2,label:'Título',help:RICH},
+      {k:'items',t:'list',label:'Cultos',itemLabel:'Culto',blank:{d:'',t:'',txt:''},cols:[{k:'d',label:'Día',ph:'24'},{k:'t',label:'Culto',ph:'Nochebuena'},{k:'txt',label:'Día y hora',ph:'Jueves · 7:00 p. m.'}]},
+      {k:'nota',t:'text',label:'Línea de abajo (opcional)'},SIZE_F,{k:'bg',t:'image',label:'Foto de fondo (opcional)'}],
+    render:function(d){var it=(d.items||[]).filter(function(x){return x&&(x.d||x.t||x.txt)}),n=it.length,k=n>4?.72:n>3?.86:1;
+      var star='<svg class="pl-star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0 L57 43 L100 50 L57 57 L50 100 L43 57 L0 50 L43 43 Z"/></svg>';
+      return bg(d.bg)+'<div class="pl-stars" aria-hidden="true">'+star+star+star+'</div>'+(d.label?'<div class="t-label in" style="--i:0">'+E(d.label)+'</div>':'')
+        +'<div class="pl-split pl-nav"><div class="col"><h1 class="t-mega in" style="--i:1;'+szv(d,'mega',MEGA)+'">'+R(d.title)+'</h1>'+(d.nota?'<p class="t-mid in" style="--i:2">'+R(d.nota)+'</p>':'')+'</div>'
+        +'<ol class="pl-agenda" style="--k:'+k+'">'+it.map(function(x,i){return '<li class="in" style="--i:'+(i+2)+'"><b class="pl-day">'+E(x.d)+'</b><div><h3>'+E(x.t)+'</h3>'+(x.txt?'<p>'+E(x.txt)+'</p>':'')+'</div></li>'}).join('')+'</ol></div>'}},
   portada:{name:'Portada con foto al lado',desc:'Título enorme a la izquierda y una foto que llena el lado derecho.',eyebrow:'',accent:'',cls:'',
     def:function(){return {title:'Plan de\n*diciembre*',sub:'Lo que viene para la iglesia este mes',size:'l',img:null}},
     fields:[{k:'title',t:'area',rows:2,label:'Título',help:RICH},{k:'sub',t:'text',label:'Línea de abajo (opcional)'},SIZE_F,{k:'img',t:'image',label:'Foto'}],
