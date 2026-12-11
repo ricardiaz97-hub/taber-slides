@@ -260,6 +260,7 @@ function Out(root,opt){
       var th=PAL[st.theme]?st.theme:'vidrio';root.setAttribute('data-theme',th);if(bg)bg.pal(th);
       if(th!==last.th){last.th=th;last.text=null;last.rest=null}
       root.style.setProperty('--lvl',lvl);
+      root.classList.toggle('legible',st.legible!==false);
       /* Fondo */
       if(bg){
         var b=st.bg||{id:'resplandor'};

@@ -1330,6 +1330,8 @@ window.TS_API={
   name:function(){return P?P.name:''},
   /* Anuncios vigentes listos para mandarlos a las pantallas */
   deck:function(){var live=liveSlides();return rsReady(live).then(function(){return {thumbs:live.map(thumbDeck),skipped:P.slides.length-live.length,html:deckHTML({slides:live}),names:live.map(function(s){return label(s)}),count:live.length,auto:P.autoplay===true,secs:P.autoSeconds||12}})},
+  /* Anuncios vigentes que se pueden volver historia o post (Diseño rápido de Redes) */
+  week:function(){return P?liveSlides().filter(socialOK).map(function(s){return {label:label(s),data:socialData(s)}}):[]},
   onChange:null,
   theme:function(){return (P&&P.theme)||'vidrio'},
   setTheme:function(t){if(!P||P.theme===t)return;P.theme=t;scheduleSave();renderAll(false)}

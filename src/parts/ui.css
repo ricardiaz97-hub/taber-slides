@@ -177,3 +177,8 @@ h4.u-lab{margin:10px 0 4px}
 .so-opts{display:grid;gap:10px;margin-top:14px}
 body .u-dlg .so-opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;text-align:left;padding:14px 16px;line-height:1.25;white-space:normal}
 body .u-dlg .so-opt small{font-weight:400;font-size:12px;letter-spacing:0;text-transform:none;opacity:.75}
+.rd-qstep{margin:0 0 4px;font-size:14px}
+.rd-quick .so-opts{margin-top:10px;max-height:50vh;overflow:auto}
+.rd-quick .u-field{margin-top:10px}
+.rd-quick>.u-btn,.rd-quick .u-row{margin-top:14px}
+.rd-qimg{display:block;max-width:100%;max-height:220px;margin:10px auto 0;border-radius:8px;object-fit:contain}

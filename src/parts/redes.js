@@ -1827,7 +1827,7 @@ var RD=(function(){
         h('button',{class:'u-btn sm',type:'button',onclick:function(){var p=photos[cur];if(!p)return;p.zoom=1;p.fx=.5;p.fy=.42;drawZoom();drawFocus();later(0)}},'Centrar')));
     el.strip=h('div',{class:'cv-pages rd-pages','aria-label':'Páginas'});
     var mid=h('main',{class:'rd-mid'},
-      h('div',{class:'cv-tb rd-top'},el.mode,el.fmt,el.size,h('span',{class:'sp'}),el.dl2,el.dl1),
+      h('div',{class:'cv-tb rd-top'},el.mode,el.fmt,el.size,h('span',{class:'sp'}),h('button',{class:'u-btn',type:'button',title:'Tres pasos: actividad, foto y descargar',onclick:quick},'Diseño rápido'),el.dl2,el.dl1),
       el.frame=h('div',{class:'rd-frame'},el.cv,
         el.hov=h('div',{class:'rd-hov',hidden:true,'aria-hidden':'true'}),
         el.selBox=h('div',{class:'rd-selbox',hidden:true,'aria-hidden':'true'},['nw','n','ne','e','se','s','sw','w'].map(function(k){return h('i',{class:'rd-hd rd-hd-'+k})})),
@@ -1876,7 +1876,83 @@ var RD=(function(){
       drawFmt();drawPhotos();drawFocus();drawSide();drawZoom();later(0);
     });
   }
+  /* Desde la prédica de Pantallas: carrusel «Mensaje en puntos» (claves) o «Lo que aprendimos» (lecciones), ya lleno.
+     o = {preset, fmt, title, sub, verse, ref, puntos:[texto], frase, nombre} */
+  function fromSermon(o){
+    o=o||{};if(!el.cv)build();
+    var C=car(),k=CARS[o.preset]?o.preset:'claves',pts=(o.puntos||[]).filter(Boolean);
+    S.mode='carrusel';carFocus=-1;S.fmt=FMT[o.fmt]?o.fmt:'post';
+    if(o.title)S.title=o.title;S.sub=o.sub||'Mensaje';
+    if(o.verse){S.verse=o.verse;S.ref=o.ref||''}
+    C.preset=k;C.slides=presetSlides(k);if(CARS[k].shape)C.shape=CARS[k].shape;else if(SHAPE_NEW[C.shape])C.shape='cinta';
+    if(k==='claves'){
+      C.slides.forEach(function(sl){
+        if(sl.t==='puntos'&&pts.length){sl.frase='Lo que nos llevamos';sl.nombre=pts.slice(0,5).join('\n')}
+        if(sl.t==='frase'){if(o.frase){sl.frase=o.frase;sl.nombre=o.nombre||''}else sl.drop=true}
+      });
+      if(!o.verse)C.slides.forEach(function(sl){if(sl.t==='verso')sl.drop=true});
+    }else{
+      /* Lo que aprendimos: portada, el primer punto en el panel de color y un slide por cada punto más (hasta 10 slides) */
+      var n=Math.min(pts.length,8);
+      var tapa=C.slides[0],lec=C.slides[1],num=C.slides[2],preg=C.slides[C.slides.length-1];
+      if(n){
+        tapa.frase=(n===1?'Lo que *aprendimos* hoy':n+' cosas que *aprendimos* hoy');tapa.nombre=o.title||'después del mensaje';
+        lec.frase=pts[0];lec.nombre='';
+        var mid=pts.slice(1,n).map(function(p){var sl=JSON.parse(JSON.stringify(num));sl.frase=p;sl.nombre='';return sl});
+        C.slides=[tapa,lec].concat(mid,[preg]);
+      }
+    }
+    C.slides=C.slides.filter(function(sl){return !sl.drop});
+    save();bakeCache={};
+    drawFmt();drawPhotos();drawFocus();drawSide();drawZoom();later(0);
+  }
+  /* Diseño rápido (etapa 4): tres pasos encima del editor completo, para quien tiene poco tiempo.
+     1) la actividad (un anuncio de la semana u otra escrita a mano), 2) la foto, 3) historia o post, y se descarga.
+     Es una opción: el editor queda abierto con el resultado por si alguien quiere cambiar algo. */
+  function quick(){
+    var week=API.week?API.week():[],o=null,body=h('div',{class:'so rd-quick'}),close;
+    function head(n,t){return h('p',{class:'rd-qstep'},h('b',{},'Paso '+n+' de 3'),' · '+t)}
+    function opt(t,sub,fn){return h('button',{class:'u-btn so-opt',type:'button',onclick:fn},h('b',{},t),sub?h('small',{},sub):null)}
+    function set(kids){body.innerHTML='';kids.forEach(function(k){if(k)body.appendChild(k)})}
+    function step1(){
+      var own=function(){
+        var f={};function inp(k,l,ph){f[k]=h('input',{class:'u-in',type:'text',placeholder:ph||''});return h('div',{class:'u-field'},h('span',{class:'u-lab'},l),f[k])}
+        set([head(1,'¿Qué actividad?'),inp('title','Nombre de la actividad','Noche de jóvenes'),inp('date','Fecha','Sábado 13 de diciembre'),inp('hora','Hora','7:00 p. m.'),inp('place','Lugar','Templo central'),
+          h('div',{class:'u-row'},h('button',{class:'u-btn',type:'button',onclick:step1},'← Volver'),h('button',{class:'u-btn pri',type:'button',onclick:function(){
+            if(!f.title.value.trim()){API.toast('Escribe el nombre de la actividad.');f.title.focus();return}
+            o={title:f.title.value.trim(),date:f.date.value.trim(),hora:f.hora.value.trim(),place:f.place.value.trim()};step2()}},'Siguiente'))]);
+        f.title.focus();
+      };
+      set([head(1,'¿Qué actividad?'),
+        week.length?h('div',{class:'so-opts'},week.map(function(w){return opt(w.label.replace(/^\d+\s*·\s*/,''),[w.data.date,w.data.hora].filter(Boolean).join(' · ')||null,function(){o=Object.assign({},w.data);step2()})})):h('p',{class:'u-help'},'No hay anuncios de esta semana en Anuncios. Escribe la actividad.'),
+        h('div',{class:'so-opts'},opt('Otra actividad','La escribo yo',own))]);
+    }
+    function step2(){
+      var file=h('input',{type:'file',accept:'image/*',hidden:true,onchange:function(e){var fl=e.target.files[0];e.target.value='';if(!fl)return;
+        var rd=new FileReader();rd.onload=function(){o.photo=rd.result;o.fx=.5;o.fy=.42;step3()};rd.readAsDataURL(fl)}});
+      set([head(2,'¿Qué foto?'),
+        o.photo?h('img',{class:'rd-qimg',src:o.photo,alt:''}):null,
+        h('div',{class:'so-opts'},
+          o.photo?opt('Usar esta foto','La del anuncio',step3):null,
+          opt(o.photo?'Elegir otra foto':'Elegir una foto','De esta computadora o del celular',function(){file.click()}),
+          opt('Sin foto','Sale con un fondo de color',function(){delete o.photo;step3()})),file,
+        h('button',{class:'u-btn',type:'button',onclick:step1},'← Volver')]);
+    }
+    function step3(){
+      var go=function(fmt){
+        var q=Object.assign({},o,{fmt:fmt});close();API.toast('Preparando la imagen…');
+        fromAnuncio(q).then(function(){return download()}).then(function(){API.toast('Listo: imagen descargada. Sigue abierta aquí por si quieres cambiar algo.')},function(){API.toast('No se pudo preparar la imagen. Intenta de nuevo.')});
+      };
+      set([head(3,'¿Para dónde?'),h('div',{class:'so-opts'},
+        opt('Historia','Vertical 9:16, con el texto lejos de los botones de la red',function(){go('historia')}),
+        opt('Post 4:5','Vertical, el más común en el feed',function(){go('post')}),
+        opt('Post cuadrado','1:1',function(){go('cuadrado')})),
+        h('button',{class:'u-btn',type:'button',onclick:step2},'← Volver')]);
+    }
+    step1();
+    close=API.dlg('Diseño rápido',body,[h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar')],true);
+  }
   function show(on){if(!el.cv)build();document.getElementById('rdStudio').hidden=!on;if(on)later(0)}
   function setStyle(k){if(!STY[k]||S.style===k)return;S.style=k;save();bakeCache={};if(el.side){drawSide();drawFmt();later(0)}}
-  return {show:show,setStyle:setStyle,fromAnuncio:fromAnuncio,FMT:FMT,PRESETS:PRESETS,_test:{render:render,renderCar:renderCar,mode:function(m){S.mode=m;drawFmt();drawSide();later(0)},car:function(o){Object.assign(car(),o);drawSide();later(0)},setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}}};
+  return {show:show,setStyle:setStyle,fromAnuncio:fromAnuncio,fromSermon:fromSermon,FMT:FMT,PRESETS:PRESETS,_test:{render:render,renderCar:renderCar,mode:function(m){S.mode=m;drawFmt();drawSide();later(0)},car:function(o){Object.assign(car(),o);drawSide();later(0)},setPreset:function(k){item().preset=k;item().o={};drawSide();if(photos.length)drawPhotos();later(0)},fmt:function(f){S.fmt=f;drawFmt();later(0)},photo:function(i,o){Object.assign(photos[i],o);cur=i;drawPhotos();drawFocus();drawSide();drawZoom();later(0)}}};
 })();
