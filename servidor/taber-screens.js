@@ -7,7 +7,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=5;
+const TABER_SERVER_V=6;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -139,7 +139,31 @@ function checkUpdate(){
     const tmp=dest+'.tmp';fs.writeFileSync(tmp,buf);fs.renameSync(tmp,dest);
     INDEX=dest;updateInfo.ok=true;updateInfo.updated=new Date().toISOString();updateInfo.msg='Taber se actualizó solo';
     console.log('   ✓ Taber se actualizó a la versión más nueva. Se verá al volver a abrir Taber en el navegador.');
-  }).catch(e=>{updateInfo.ok=false;updateInfo.msg='No se pudo revisar si hay versión nueva ('+e.message+'). Se usa la que ya está.'});
+  }).catch(e=>{updateInfo.ok=false;updateInfo.msg='No se pudo revisar si hay versión nueva ('+e.message+'). Se usa la que ya está.'})
+  .then(()=>{fetchVendorAll().catch(()=>{})});
+}
+
+/* ===== Librerías que la app carga solo cuando se usan (por ahora pdf.js, para «Traer de un PDF») =====
+   Se descargan de la página junto con la app y se guardan en la carpeta "vendor" junto al programa,
+   para que funcionen sin internet. Si falta una, se pide a la página en el momento. (servidor v6) */
+const VENDOR=['vendor/pdfjs-3.11.174/pdf.min.js','vendor/pdfjs-3.11.174/pdf.worker.min.js'];
+function vendorPath(rel){
+  const near=[DATA_DIR,path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..')];
+  for(const d of near){const f=path.join(d,rel);try{if(fs.statSync(f).isFile())return f}catch(e){}}
+  return null;
+}
+function fetchVendor(rel){
+  return fetchText(UPDATE_URL.replace(/\/+$/,'')+'/'+rel).then(buf=>{
+    if(buf.length<10000||buf.toString('utf8',0,400).indexOf('Mozilla')<0)throw new Error('archivo raro');
+    const dest=path.join(DATA_DIR,rel);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    const tmp=dest+'.tmp';fs.writeFileSync(tmp,buf);fs.renameSync(tmp,dest);
+    return dest;
+  });
+}
+function fetchVendorAll(){
+  if(process.env.NO_UPDATE)return Promise.resolve();
+  return VENDOR.reduce((p,rel)=>p.then(()=>vendorPath(rel)?null:fetchVendor(rel).catch(()=>null)),Promise.resolve());
 }
 
 /* Biblias en el formato de Arpa: carpeta "biblia" junto al programa (copiada de Stageline/utilities/biblia) */
@@ -225,6 +249,12 @@ const server=http.createServer(async(req,res)=>{
       return (fresh?Promise.resolve():checkUpdate()).then(()=>{
         send(res,200,JSON.stringify({changed:!!updateInfo.updated&&updateInfo.updated!==before,update:updateInfo}),'application/json');
       });
+    }
+    if(req.method==='GET'&&VENDOR.indexOf(p.slice(1))>=0){
+      const rel=p.slice(1);
+      const go=f=>{res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'max-age=86400','Access-Control-Allow-Origin':'*'});fs.createReadStream(f).pipe(res)};
+      const f=vendorPath(rel);if(f)return go(f);
+      return fetchVendor(rel).then(go).catch(()=>send(res,404,'No existe'));
     }
     if(p==='/api/info')return send(res,200,JSON.stringify({app:'taber-screens',v:SERVER_INFO.v,server:SERVER_INFO,port:PORT,ips:ips(),screens:screens(),host:os.hostname(),update:updateInfo}),'application/json');
     if(p==='/api/events'){

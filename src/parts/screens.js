@@ -818,7 +818,100 @@ function libSermon(b){
   if(!D.sermon.items.length)ul.appendChild(h('li',{class:'ts-empty'},'Todavía no hay diapositivas. Agrega el título, los puntos y los versículos.'));
   b.appendChild(ul);
   b.appendChild(h('div',{class:'ts-row wrap'},['titulo','punto','verso','texto','imagen'].map(function(k){return h('button',{class:'u-btn sm',type:'button',onclick:function(){var it={id:uid(),kind:k};if(k==='titulo'){it.title=D.sermon.title||'';it.eyebrow='Prédica'}if(k==='punto')it.n=String(D.sermon.items.filter(function(x){return x.kind==='punto'}).length+1);editItem(it,function(){D.sermon.items.push(it);save();drawLib();openSermon()})}},'+ '+ITEM_NAMES[k])})));
+  var pdfIn=h('input',{type:'file',accept:'application/pdf,.pdf',hidden:true,onchange:function(e){var f=e.target.files[0];e.target.value='';if(f)importSermonPDF(f)}});
+  b.appendChild(h('div',{class:'ts-pdfbox'},
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){pdfIn.click()}},'Traer de un PDF'),pdfIn,
+    h('p',{class:'ts-hint'},'Elige el PDF del sermón: busco el título, los puntos y los versículos, y te los muestro para revisar antes de crear las diapositivas.')));
   b.appendChild(h('div',{class:'ts-row'},h('button',{class:'u-btn pri sm',type:'button',onclick:openSermon},'Ver la prédica'),h('button',{class:'u-btn sm danger',type:'button',onclick:function(){API.ask('¿Empezar una prédica nueva? Se borran las diapositivas de esta.','Empezar de nuevo').then(function(ok){if(ok){D.sermon={title:'',items:[]};save();drawLib();if(C.item&&C.item.kind==='sermon')openSermon()}})}},'Nueva')));
+}
+/* ---------- Prédica desde un PDF (etapa 2 de Taber Screens). La lectura está en sermon-pdf.js ---------- */
+function importSermonPDF(file){
+  var SP=window.TS_SERMON_PDF;if(!SP)return;
+  if(!/\.pdf$/i.test(file.name||'')&&file.type!=='application/pdf'){API.toast('Ese archivo no es un PDF.');return}
+  API.toast('Leyendo el PDF…');
+  var lib;
+  SP.load().catch(function(){var e=new Error('lector');e.code='lector';throw e})
+    .then(function(l){lib=l;return file.arrayBuffer()})
+    .then(function(buf){return SP.lines(lib,new Uint8Array(buf))})
+    .then(function(lines){
+      var r=SP.parse(lines,{books:BOOKS,alias:ALIAS});
+      if(r.scanned){
+        var close=API.dlg('Este PDF no trae letras',h('div',{class:'ts-form'},
+          h('p',{},'Parece que es una foto del papel (un PDF escaneado), así que no tiene texto que se pueda leer.'),
+          h('p',{},'Pide el PDF original, el que se exportó de Word o de Google Docs, o arma las diapositivas a mano con los botones de abajo.')),
+          [h('button',{class:'u-btn pri',type:'button',onclick:function(){close()}},'Entendido')],true);
+        return;
+      }
+      if(!r.items.length){API.toast('No encontré título, puntos ni versículos en ese PDF.');return}
+      return sermonVerses(r).then(reviewSermonPDF);
+    })
+    .catch(function(e){
+      if(e&&e.code==='lector')API.toast('No pude abrir el lector de PDF. Revisa el internet, o abre Taber Screens desde el programa para que lo tenga guardado.');
+      else if(e&&/password/i.test(e.name||e.message||''))API.toast('Ese PDF tiene contraseña. Guárdalo sin contraseña y vuelve a intentarlo.');
+      else{API.toast('No pude leer ese PDF.');if(window.console)console.warn(e)}
+    });
+}
+/* Los versículos que el PDF no trae escritos se toman de la Biblia que esté cargada */
+function sermonVerses(r){
+  var need=r.items.filter(function(it){return it.kind==='verso'&&!it.text&&it.want});
+  r.missing=0;
+  if(!need.length)return Promise.resolve(r);
+  return loadBible(D.set.bible).then(function(bb){
+    need.forEach(function(it){
+      var w=it.want,B=bb&&bb.books[w.b],ch=B&&B.ch[w.c-1],parts=[];
+      if(ch)w.vs.forEach(function(v){for(var n=v[0];n<=v[1]&&n<=ch.length;n++)if(ch[n-1])parts.push(ch[n-1])});
+      if(parts.length){it.text=parts.join(' ');it.ver=bb.short||D.set.bible||it.ver}else r.missing++;
+    });
+    return r;
+  }).catch(function(){r.missing=need.length;return r});
+}
+function reviewSermonPDF(r){
+  var KIND={titulo:'Título',verso:'Versículo'};
+  function kindOf(it){return it.kind==='punto'?'Punto '+(it.n||''):it.kind==='texto'?(it.frase?'Frase':'Texto'):KIND[it.kind]||it.kind}
+  function prev(it){
+    if(it.kind==='titulo')return (it.title||'')+(it.sub?' · '+it.sub:'');
+    if(it.kind==='verso')return it.ref+' · '+(it.text?it.text.slice(0,110)+(it.text.length>110?'…':''):'(sin texto)');
+    return String(it.text||'').replace(/\*/g,'');
+  }
+  var list=h('ol',{class:'ts-pdfrev'}),sum=h('p',{class:'ts-pdfsum'});
+  function count(){
+    var on=r.items.filter(function(it){return it.on}),np=on.filter(function(it){return it.kind==='punto'}).length,nv=on.filter(function(it){return it.kind==='verso'}).length;
+    sum.textContent=on.length+(on.length===1?' diapositiva marcada':' diapositivas marcadas')+' · '+np+(np===1?' punto':' puntos')+' · '+nv+(nv===1?' versículo':' versículos');
+  }
+  function draw(){
+    list.innerHTML='';
+    r.items.forEach(function(it){
+      list.appendChild(h('li',{class:'ts-pdfrow'+(it.on?'':' off')},
+        h('label',{},h('input',{type:'checkbox',checked:it.on,onchange:function(e){it.on=e.target.checked;e.target.closest('li').classList.toggle('off',!it.on);count()}}),
+          h('span',{class:'ts-pdfk k-'+it.kind},kindOf(it)),h('span',{class:'ts-pdft'+(it.kind==='verso'&&!it.text?' miss':'')},prev(it))),
+        h('button',{type:'button',class:'u-btn sm',title:'Editar',onclick:function(){editItem(it,function(){it.on=true;draw()})}},'✎')));
+    });
+    count();
+  }
+  draw();
+  var how=r.mode==='guion'?'Lo leí como guion de púlpito: cada DIAPOSITIVA es una diapositiva y cada LEE trae su versículo.':
+    r.mode==='marcado'?'Lo leí como guion marcado con LÁMINAS: cada lámina con su título o punto, y las citas que aparecen debajo.':
+    'Tomé el título, los puntos numerados y las citas bíblicas.';
+  var notes=[h('p',{},how+' Desmarca lo que no quieras proyectar y usa ✎ para corregir.')];
+  if(r.items.some(function(it){return it.frase}))notes.push(h('p',{class:'ts-hint'},'Las frases destacadas del PDF vienen sin marcar: márcalas si quieres que salgan en la pantalla.'));
+  if(r.missing)notes.push(h('p',{class:'ts-hint warn'},(r.missing===1?'1 versículo no trae':r.missing+' versículos no traen')+' el texto en el PDF'+(D.set.bible?' ni en la Biblia '+D.set.bible:'')+'. '+(D.set.bible?'Escríbelo con ✎.':'Carga una Biblia en la sección Biblia y vuelve a traer el PDF, o escríbelo con ✎.')));
+  var has=D.sermon.items.length;
+  function apply(replace){
+    var chosen=r.items.filter(function(it){return it.on}).map(function(it){
+      var o={id:uid(),kind:it.kind};
+      ['eyebrow','title','sub','n','text','ref','ver'].forEach(function(k){if(it[k]!=null&&it[k]!=='')o[k]=it[k]});
+      return o;
+    });
+    if(!chosen.length){API.toast('Marca al menos una diapositiva.');return}
+    if(replace||!has)D.sermon={title:r.title||D.sermon.title||'',items:chosen};
+    else D.sermon.items=D.sermon.items.concat(chosen);
+    save();close();C.tab='predica';drawLib();C.live=-1;openSermon();
+    API.toast('✓ '+chosen.length+(chosen.length===1?' diapositiva lista':' diapositivas listas'));
+  }
+  var acts=[h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar')];
+  if(has)acts.push(h('button',{class:'u-btn',type:'button',onclick:function(){apply(false)}},'Agregar al final'),h('button',{class:'u-btn pri',type:'button',onclick:function(){apply(true)}},'Reemplazar la prédica'));
+  else acts.push(h('button',{class:'u-btn pri',type:'button',onclick:function(){apply(true)}},'Crear las diapositivas'));
+  var close=API.dlg('Revisa la prédica'+(r.title?': '+r.title:''),h('div',{class:'ts-form'},notes,sum,list),acts);
 }
 function openSermon(){C.item={kind:'sermon'};var keep=C.live;C.cards=sermonCards();C.live=keep<C.cards.length?keep:-1;drawCards()}
 function editItem(it,done,title){

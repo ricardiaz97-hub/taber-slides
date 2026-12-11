@@ -43,7 +43,7 @@ def scope(css,prefix='.deck '):
     return go(css)
 
 logo='data:image/png;base64,'+b64(P/'logo-default.png')
-js='\n'.join((P/f).read_text(encoding='utf-8') for f in ['resplandor.js','permanecemos.js','app.js','screens-out.js','screens.js','redes.js']).replace('%%LOGO%%',logo)
+js='\n'.join((P/f).read_text(encoding='utf-8') for f in ['resplandor.js','permanecemos.js','app.js','screens-out.js','sermon-pdf.js','screens.js','redes.js']).replace('%%LOGO%%',logo)
 for k,f in [('FJ_50_W','fj-50-w'),('FJ_50_N','fj-50-n'),('FJ_50_B','fj-50-b')]:
     js=js.replace('%%'+k+'%%','data:image/png;base64,'+b64(P/(f+'.png')))
 def tz(css):

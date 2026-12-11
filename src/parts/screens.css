@@ -29,6 +29,20 @@
 .ts-li:focus-visible,.ts-cardbtn:focus-visible,.ts-big:focus-visible,.ts-levels button:focus-visible,.ts-bg:focus-visible,.ts-gopt:focus-visible,.ts-lvl:focus-visible{outline:2px solid var(--ui-acc-hi);outline-offset:2px}
 .ts-empty{color:var(--ui-faint);font-size:13px;padding:6px 2px}
 .ts-sitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:stretch}
+/* Prédica desde un PDF: botón y revisión antes de crear */
+.ts-pdfbox{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px dashed var(--ui-line-hi);border-radius:8px}
+.ts-pdfbox .u-btn{align-self:flex-start}
+.ts-pdfsum{font-weight:600;color:var(--ui-fg)!important}
+.ts-pdfrev{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}
+.ts-pdfrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;background:rgba(127,127,127,.08)}
+.ts-pdfrow.off{opacity:.5}
+.ts-pdfrow label{display:flex;align-items:flex-start;gap:9px;cursor:pointer;min-width:0}
+.ts-pdfrow input{margin-top:3px;width:18px;height:18px;flex:none}
+.ts-pdfk{flex:none;min-width:84px;font-size:12px;font-weight:700;color:var(--ui-acc);padding-top:2px}
+.ts-pdfk.k-titulo,.ts-pdfk.k-punto{color:var(--ui-fg)}
+.ts-pdft{font-size:14px;line-height:1.35;color:var(--ui-fg);overflow-wrap:anywhere}
+.ts-pdft.miss{color:var(--ui-danger)}
+.ts-hint.warn{color:var(--ui-danger)}
 .ts-mini-acts{display:flex;gap:2px}
 .ts-mini-acts button{background:rgba(255,255,255,.04);color:var(--ui-muted);border:0;width:26px;cursor:pointer;font-size:13px}
 .ts-mini-acts button:hover{color:var(--ui-acc-hi);background:var(--ui-panel-hi)}
