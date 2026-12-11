@@ -1241,7 +1241,7 @@ function openHome(){
     h('span',{class:'th-num'},num),h('b',{},title),h('span',{class:'th-txt'},txt),h('span',{class:'th-go','aria-hidden':'true'},'→'))}
   var back=h('div',{class:'th-home',role:'dialog','aria-modal':'true','aria-label':'Inicio'},
     h('div',{class:'th-in'},
-      h('div',{class:'th-head'},h('span',{class:'u-mark','aria-hidden':'true'}),h('div',{},h('b',{},'Taber Slides'),h('small',{},'¿Qué vas a hacer hoy?'))),
+      h('div',{class:'th-head'},h('span',{class:'u-mark','aria-hidden':'true'}),h('div',{},h('b',{},'Taber Screens'),h('small',{},'¿Qué vas a hacer hoy?'))),
       h('div',{class:'th-grid'},
         card('anuncios','01','Anuncios','Arma las diapositivas del culto desde los mensajes de WhatsApp.',function(){setMode('anuncios')}),
         card('redes','02','Redes','Historias, posts y portadas 16:9 con fotos del culto, en el lenguaje de diseño elegido.',function(){setMode('redes')}),

@@ -10,7 +10,7 @@ Una sola app, `index.html`, con tres modos en la barra de arriba:
 - **Redes**: historias, posts y portadas en canvas (`src/parts/redes.js`).
 - **Pantallas** (Taber Screens; a la izquierda, botones verticales «¿Qué vas a proyectar?»: Canciones, Biblia, Diapositivas (la prédica), Anuncios y Medios, en `LIBTABS`): la parte de Multimedia y Prédica de Arpa, para usar las pantallas sin la computadora de alabanza. Tiene letras por secciones con intensidad del 1 al 6, Biblia, prédica, anuncios, fondos animados, descanso, negro y salida para OBS.
 
-Al abrir sale un menú de inicio (Anuncios · Redes · Conectar a pantallas). «Conectar a pantallas» abre la guía directo en «¿por IP o por cable?».
+Desde dic 2026 el nombre que se ve en la app es «Taber Screens» (barra de arriba, menú de inicio y pestaña del navegador); la dirección `taber-slides.vercel.app` y el repositorio no cambian, porque el programa de la iglesia se actualiza desde esa dirección. Al abrir sale un menú de inicio (Anuncios · Redes · Conectar a pantallas). «Conectar a pantallas» abre la guía directo en «¿por IP o por cable?».
 
 **Selector «Diseño» en la barra**: Vidrio estelar, Resplandor, Permanecemos o Firmes en Jesús. Es una sola elección para todo: `P.theme` en Anuncios, `RD.setStyle` en Redes y `S.theme` en la salida a pantallas. La sincroniza `window.TS_syncTheme(t, from)` en `screens.js`.
 

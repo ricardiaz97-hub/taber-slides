@@ -60,7 +60,7 @@ ui=(P/'ui.css').read_text(encoding='utf-8')+'\n'+(P/'screens.css').read_text(enc
 body=(P/'body.html').read_text(encoding='utf-8')
 fonts_css=font_css()
 styles=f'<style id="font-css">{fonts_css}</style>\n<style id="theme-css">\n{theme}\n</style>\n<style id="ui-css">\n{ui}\n</style>\n'
-title='<title>Taber Slides · Screens</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+title='<title>Taber Screens</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
 script='<script>\n'+js+'\n</script>\n'
 
 (root/'dist').mkdir(exist_ok=True)
