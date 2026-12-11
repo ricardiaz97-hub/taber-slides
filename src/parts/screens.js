@@ -389,11 +389,31 @@ var el={};
 function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:API.logo(),logoK:D.set.logoK||1}}
 function push(){
   S.rev++;S.rest=restState();S.lite=D.set.lite;S.tz=D.set.tz||1;
-  Link.send(JSON.parse(JSON.stringify(S)));
-  if(preview)preview.apply(S);
+  var o=JSON.parse(JSON.stringify(S)),sb=songBg(liveSong);
+  if(sb)o.bg=sb;
+  var pre=songBg(C.item&&C.item.kind==='song'?C.item.song.id:null);if(pre&&pre.kind==='video')o.pre=pre.src;
+  Link.send(o);
+  if(preview)preview.apply(o);
   drawLiveBar();drawCards(true);followAudio();drawTransport();
 }
 
+/* ===== Fondo de video por canción (etapa 3 de Taber Screens) =====
+   Cada canción puede tener un video ya hecho (s.bg={url,name}) de la sección Medios. Sale mientras su letra
+   está en pantalla (o en «Solo fondo»); en descanso y con la Biblia o la prédica vuelve el fondo general.
+   Al elegir la canción, las pantallas cargan su video antes (o.pre) para que el cambio no trabe la letra. */
+var liveSong=null;
+function songById(id){return id?D.songs.filter(function(x){return x.id===id})[0]:null}
+function songVideoOk(s){
+  if(!s||!s.bg||!s.bg.url)return false;
+  if(Link.srv)return Link.media.some(function(m){return m.url===s.bg.url});
+  return localMedia.some(function(m){return m.url===s.bg.url});
+}
+function songBg(id){
+  if(D.set.songBg===false)return null;
+  var s=songById(id);if(!songVideoOk(s))return null;
+  if(id===liveSong&&S.show!=='texto'&&S.show!=='fondo')return null;
+  return {id:'media',src:s.bg.url,kind:/\.(jpe?g|png|webp|gif)$/i.test(s.bg.url)?'image':'video',name:s.bg.name,song:true};
+}
 function goCard(i){
   var c=C.cards[i];if(!c)return;C.live=i;
   if(c.kind==='media'){showMedia(c.m,false);return}
@@ -401,6 +421,7 @@ function goCard(i){
     ensureDeck().then(function(){S.show='anuncios';prevContent='anuncios';S.deck.i=c.i;push()});return;
   }
   S.show='texto';S.textRev++;prevContent='texto';
+  liveSong=c.kind==='letra'&&C.item&&C.item.kind==='song'?C.item.song.id:null;
   if(c.kind==='letra'){S.text={kind:'letra',lines:c.lines};if(D.set.auto&&c.level)S.level=c.level}
   else S.text=c.text;
   push();
@@ -535,7 +556,8 @@ function buildSide(){
   el.side.appendChild(el.arpaSec);
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Tamaño'),el.tzBox));
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,lite));
+  var songBgChk=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.songBg!==false,onchange:function(e){D.set.songBg=e.target.checked;save();push()}}),'Usar el video de fondo de cada canción');
+  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,songBgChk,lite));
   el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantalla de descanso'),
     h('div',{class:'u-field'},h('span',{class:'u-lab'},'Título'),restT),h('div',{class:'u-field'},h('span',{class:'u-lab'},'Debajo'),restS),
     (function(){var out=h('output',{},Math.round((D.set.logoK||1)*100)+'%'),t=0;
@@ -655,7 +677,7 @@ function libSongs(b){
   function list(){
     ul.innerHTML='';var f=noAcc(C.q||'');
     D.songs.filter(function(s){return !f||noAcc(s.title+' '+s.lyrics).indexOf(f)>=0}).forEach(function(s){
-      ul.appendChild(h('li',{},h('button',{type:'button',class:'ts-li','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('b',{},s.title||'Sin título'),h('small',{},(s.artist?s.artist+' · ':'')+parseSong(s).length+' pantallas'))));
+      ul.appendChild(h('li',{},h('button',{type:'button',class:'ts-li','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('b',{},s.title||'Sin título'),h('small',{},(s.artist?s.artist+' · ':'')+parseSong(s).length+' pantallas'+(songVideoOk(s)?' · con video':'')))));
     });
     if(!ul.children.length)ul.appendChild(h('li',{class:'ts-empty'},'No hay canciones con ese nombre.'));
   }
@@ -670,8 +692,44 @@ function libSongs(b){
 function selectSong(id){
   var s=D.songs.filter(function(x){return x.id===id})[0];if(!s)return;
   C.songId=id;C.item={kind:'song',song:s};C.cards=parseSong(s);C.live=-1;drawCards();
+  if(songVideoOk(s))push();
   [].forEach.call(el.lib.querySelectorAll('.ts-li'),function(b){b.setAttribute('aria-current','false')});
   drawLib();
+}
+/* Elegir el video de fondo de una canción, de la sección Medios o subiendo uno nuevo */
+function pickSongBg(s){
+  var vids=mediaAll().filter(function(m){return mKind(m)==='video'});
+  var choose=function(m){if(m)s.bg={url:m.url,name:m.name||'Video'};else delete s.bg;save();close();drawLib();drawCards();push();
+    API.toast(m?'✓ '+(s.title||'La canción')+' tiene su fondo de video':'Ahora usa el fondo general')};
+  var inp=h('input',{type:'file',accept:'video/mp4,video/webm,video/*',hidden:true,onchange:function(e){
+    var f=e.target.files[0];e.target.value='';if(!f)return;
+    API.toast('Cargando '+f.name+'…');
+    Link.upload(f).then(function(url){
+      var m={id:'l'+uid(),url:url,name:f.name,type:f.type,from:'taber'};
+      if(!Link.srv)localMedia.push(m);
+      else if(!Link.media.some(function(x){return x.url===url}))Link.media.push(m);
+      checkVideoSize(url);choose(m);
+    }).catch(function(){API.toast('No se pudo cargar el video.')});
+  }});
+  var grid=h('div',{class:'ts-bgpick'},vids.map(function(m){
+    return h('button',{type:'button',class:'ts-bgpk'+(s.bg&&s.bg.url===m.url?' on':''),onclick:function(){choose(m)}},mediaThumb(m));
+  }));
+  var body=h('div',{class:'ts-form'},
+    h('p',{},'Elige un video ya hecho para que salga detrás de la letra de «'+(s.title||'esta canción')+'». Se repite mientras dura la canción y vuelve el fondo general en el descanso, la Biblia y la prédica.'),
+    vids.length?grid:h('p',{class:'ts-hint'},'Todavía no hay videos en Medios. Sube uno aquí.'),
+    h('div',{class:'ts-row wrap'},h('button',{class:'u-btn sm',type:'button',onclick:function(){inp.click()}},'+ Subir un video'),inp),
+    h('p',{class:'ts-hint'},'Para que no se trabe la letra: un MP4 de 720p (1280×720), sin sonido y de unos 15 a 60 segundos que se repita bien.'),
+    !Link.srv?h('p',{class:'ts-hint warn'},'Sin el programa Taber Screens el video solo dura mientras esté abierta esta página.'):null);
+  var acts=[];
+  if(s.bg)acts.push(h('button',{class:'u-btn',type:'button',onclick:function(){choose(null)}},'Quitar el video'));
+  acts.push(h('button',{class:'u-btn pri',type:'button',onclick:function(){close()}},'Listo'));
+  var close=API.dlg('Fondo de video de la canción',body,acts);
+}
+/* Avisa si el video es más grande de lo que conviene para la compu de la iglesia */
+function checkVideoSize(url){
+  var v=document.createElement('video');v.preload='metadata';v.muted=true;
+  v.addEventListener('loadedmetadata',function(){if(v.videoHeight>720)API.toast('Ese video es de '+v.videoHeight+'p. Uno de 720p pesa menos y va más suave en la compu de la iglesia.');v.removeAttribute('src');v.load()},{once:true});
+  v.src=url;
 }
 function editSong(s){
   var isNew=!s;s=s||{id:uid(),title:'',lyrics:'',levels:{}};
@@ -1029,7 +1087,7 @@ function followAudio(){
   OUTM.follow(audioEl,MS);
 }
 setInterval(function(){if(audioEl&&MS)followAudio()},250);
-Link.onMedia=function(){if(C.tab==='media'&&document.body.classList.contains('ts-mode'))drawLib();if(C.item&&C.item.kind==='media')openMedia()};
+Link.onMedia=function(){if(liveSong||C.item&&C.item.kind==='song')push();if(C.tab==='media'&&document.body.classList.contains('ts-mode'))drawLib();if(C.item&&C.item.kind==='media')openMedia()};
 /* Arpa también puede dar play o pausa: llega por el mismo reloj */
 Link.onSync=function(sy){if(!sy||!S.media||sy.id!==S.media.id)return;MS=sy;S.media.sync=sy;if(preview)preview.sync(sy);followAudio();drawTransport()};
 
@@ -1122,7 +1180,7 @@ Link.onArpa=function(c){
   else if(k==='text'){/* Letra suelta, para cuando la canción no está en Taber */
     var lines=Array.isArray(c.lines)?c.lines:String(c.text||'').split('\n');
     if(S.show==='texto'&&S.text&&sameLines(S.text.lines,lines)){if(c.level>=1&&c.level<=6&&S.level!==+c.level){S.level=+c.level;push()}return}
-    S.text={kind:'letra',lines:lines.map(String)};S.textRev++;if(c.level>=1&&c.level<=6)S.level=+c.level;
+    S.text={kind:'letra',lines:lines.map(String)};S.textRev++;liveSong=null;if(c.level>=1&&c.level<=6)S.level=+c.level;
     if(isContent(S.show))prevContent=S.show;S.show='texto';prevContent='texto';C.live=-1;push();
   }
   else if(k==='bible'){if(c.ref){C.tab='biblia';C.ref=c.ref;findPassage(c.ref);if(c.live!==false)setTimeout(function(){if(C.item&&C.item.kind==='bible')goCard(C.passage?C.passage.h0:0)},300)}}
@@ -1147,7 +1205,9 @@ function drawCards(soft){
       h('ul',{class:'ts-keys'},h('li',{},h('kbd',{},'→'),' o ',h('kbd',{},'Espacio'),' siguiente'),h('li',{},h('kbd',{},'←'),' anterior'),h('li',{},h('kbd',{},'1'),'–',h('kbd',{},'6'),' intensidad'),h('li',{},h('kbd',{},'D'),' descanso'),h('li',{},h('kbd',{},'B'),' negro'),h('li',{},h('kbd',{},'C'),' solo fondo'))));
     return;
   }
-  if(C.item.kind==='song'){var s=C.item.song;title=s.title;acts.push(h('button',{class:'u-btn sm',type:'button',onclick:function(){editSong(s)}},'Editar letra'))}
+  if(C.item.kind==='song'){var s=C.item.song;title=s.title;
+    acts.push(h('button',{class:'u-btn sm'+(songVideoOk(s)?' ts-hasbg':''),type:'button',title:'Un video ya hecho que sale detrás de la letra de esta canción',onclick:function(){pickSongBg(s)}},songVideoOk(s)?'Fondo: '+(s.bg.name||'video'):'Fondo de video'));
+    acts.push(h('button',{class:'u-btn sm',type:'button',onclick:function(){editSong(s)}},'Editar letra'))}
   else if(C.item.kind==='free')title=C.cards.length?C.cards[0].label:'Biblia';
   else if(C.item.kind==='bible'&&C.passage){M.appendChild(bibleHead());title=null}
   else if(C.item.kind==='sermon')title=D.sermon.title||'Prédica';

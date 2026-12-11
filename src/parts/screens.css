@@ -32,6 +32,10 @@
 /* Prédica desde un PDF: botón y revisión antes de crear */
 .ts-pdfbox{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px dashed var(--ui-line-hi);border-radius:8px}
 .ts-pdfbox .u-btn{align-self:flex-start}
+.ts-bgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:46vh;overflow:auto}
+.ts-bgpk{position:relative;aspect-ratio:16/9;border:2px solid var(--ui-line-hi);border-radius:8px;overflow:hidden;padding:0;background:#000;cursor:pointer}
+.ts-bgpk.on{border-color:var(--ui-acc);box-shadow:0 0 0 2px var(--ui-acc)}
+.ts-hasbg{border-color:var(--ui-acc)}
 .ts-pdfsum{font-weight:600;color:var(--ui-fg)!important}
 .ts-pdfrev{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}
 .ts-pdfrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;background:rgba(127,127,127,.08)}
@@ -148,6 +152,10 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-media{position:absolute;inset:0}
 .ts-media img,.ts-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(var(--mb,.8)) saturate(calc(.8 + var(--lvl,3)*.06))}
 .ts-media:empty{display:none}
+.ts-media>img,.ts-media>video{opacity:0;transition:opacity .6s ease}
+.ts-media>.on{opacity:1}
+.ts-out.lite .ts-media video{filter:none}
+.ts-out.lite .ts-media.lit::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.32)}
 .ts-bgl{transition:filter .8s ease}
 .ts-out[data-show="negro"] .ts-bgl{filter:brightness(0)}
 .ts-dk{opacity:0;transition:opacity .5s ease;pointer-events:none;background:#000}

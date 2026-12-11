@@ -186,12 +186,36 @@ function Out(root,opt){
   if(window.ResizeObserver)new ResizeObserver(fit).observe(root);else window.addEventListener('resize',fit);
   fit();
 
+  /* Fondo de imagen o video. Los videos de fondo se cargan antes (preload) y entran con un fundido,
+     para que el cambio de canción no trabe la letra. En la vista previa de la consola el video queda quieto
+     (un cuadro), así la compu no reproduce dos videos a la vez. */
+  function bgVideo(src){
+    var v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');
+    v.preload='auto';v.src=opt.preview?src+'#t=1':src;v.setAttribute('data-src',src);return v;
+  }
+  function mediaEl(src){var a=media.children;for(var i=0;i<a.length;i++)if(a[i].getAttribute('data-src')===src)return a[i];return null}
+  function preload(src){
+    if(!src||mediaEl(src))return;
+    var v=bgVideo(src);v.className='pre';media.appendChild(v);prune();
+  }
+  /* Solo se guardan los 2 últimos videos cargados que no están en pantalla */
+  function prune(){var pre=[].slice.call(media.querySelectorAll('.pre:not(.on)'));while(pre.length>2){var o=pre.shift();o.removeAttribute('src');o.load();o.remove()}}
   function setMedia(src,kind){
-    media.innerHTML='';if(!src)return;
-    var el;
-    if(kind==='video'){el=document.createElement('video');el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;el.setAttribute('playsinline','');el.src=src;var pl=el.play();if(pl&&pl.catch)pl.catch(function(){})}
-    else{el=document.createElement('img');el.src=src;el.alt=''}
-    media.appendChild(el);
+    var olds=[].slice.call(media.querySelectorAll('.on'));
+    var el=src?mediaEl(src):null;
+    olds.forEach(function(o){if(o===el)return;o.classList.remove('on');setTimeout(function(){if(o.classList.contains('on'))return;if(o.tagName==='VIDEO'&&o.classList.contains('pre')){o.pause();return}o.remove()},700)});
+    media.classList.toggle('lit',!!src);
+    if(!src)return;
+    if(!el){
+      if(kind==='video'){el=bgVideo(src);el.className='pre'}
+      else{el=document.createElement('img');el.src=src;el.alt='';el.setAttribute('data-src',src)}
+      media.appendChild(el);prune();
+    }
+    var show=function(){if(last.msrc===src)el.classList.add('on')};
+    if(el.tagName==='VIDEO'){
+      if(!opt.preview){var pl=el.play();if(pl&&pl.catch)pl.catch(function(){})}
+      if(el.readyState>=2)requestAnimationFrame(show);else{el.addEventListener('loadeddata',show,{once:true});setTimeout(show,1500)}
+    }else requestAnimationFrame(show);
   }
   var tzK=1;
   function renderText(tx,level){
@@ -240,6 +264,7 @@ function Out(root,opt){
       if(bg){
         var b=st.bg||{id:'resplandor'};
         var bgLevel=show==='descanso'?Math.min(lvl,2):lvl;
+        if(st.pre)preload(st.pre);
         if(b.id==='media'){if(last.msrc!==b.src){setMedia(b.src,b.kind);last.msrc=b.src}bg.set('media',bgLevel,st.lite)}
         else{if(last.msrc){setMedia(null);last.msrc=null}bg.set(b.id||'resplandor',bgLevel,st.lite)}
         root.style.setProperty('--mb',(.5+.1*lvl).toFixed(2));
