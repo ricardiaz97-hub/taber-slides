@@ -1409,8 +1409,8 @@ function checkNewVersion(){
 }
 function oldServerNote(){
   var d=document.createElement('div');d.className='ts-oldsrv';
-  d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;max-width:560px;width:calc(100% - 32px);background:#000A3A;color:#fff;border:2px solid #001FFF;border-radius:14px;padding:14px 16px;font:14px/1.45 Montserrat,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45)';
-  d.innerHTML='<b style="display:block;font-size:15px;margin-bottom:4px">Falta un paso, y es la última vez</b>Este <b>TaberScreens.exe</b> es de antes de que el programa se actualizara solo, por eso Arpa no se puede conectar. Cámbialo por el del ZIP nuevo (deja <i>biblioteca.json</i>, <i>biblia</i> y <i>multimedia</i> como están). Desde ese, el programa se actualiza solo al abrir, igual que la página.<div style="text-align:right;margin-top:8px"><button type="button" style="background:#001FFF;color:#fff;border:0;border-radius:8px;padding:6px 14px;font:inherit;cursor:pointer">Entendido</button></div>';
+  d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;max-width:560px;width:calc(100% - 32px);background:#0D3B66;color:#fff;border:2px solid #1866B0;border-radius:14px;padding:14px 16px;font:14px/1.45 Montserrat,system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45)';
+  d.innerHTML='<b style="display:block;font-size:15px;margin-bottom:4px">Falta un paso, y es la última vez</b>Este <b>TaberScreens.exe</b> es de antes de que el programa se actualizara solo, por eso Arpa no se puede conectar. Cámbialo por el del ZIP nuevo (deja <i>biblioteca.json</i>, <i>biblia</i> y <i>multimedia</i> como están). Desde ese, el programa se actualiza solo al abrir, igual que la página.<div style="text-align:right;margin-top:8px"><button type="button" style="background:#1866B0;color:#fff;border:0;border-radius:8px;padding:6px 14px;font:inherit;cursor:pointer">Entendido</button></div>';
   d.querySelector('button').onclick=function(){d.remove()};
   document.body.appendChild(d);
 }

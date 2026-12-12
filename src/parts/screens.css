@@ -279,17 +279,17 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-out[data-theme="permanecemos"] .ts-pn{font-family:"Unbounded",sans-serif;font-weight:900;color:#FFD60A;text-shadow:none}
 .ts-out[data-theme="permanecemos"] .ts-rlogo{filter:none}
 
-/* Firmes en Jesús: marino, azul eléctrico y Montserrat (ExtraBold y el acento en Light) */
-.ts-out[data-theme="firmes"]{--acc:#9DABFF;--acc2:#FFFFFF}
+/* Firmes en Jesús: Azul Taber, blanco y Montserrat (ExtraBold y el acento en Light) */
+.ts-out[data-theme="firmes"]{--acc:#8FB5DD;--acc2:#FFFFFF}
 .ts-out[data-theme="firmes"] .ts-card{font-family:"Montserrat","Archivo",sans-serif}
 .ts-out[data-theme="firmes"] .ts-lines{font-weight:700;letter-spacing:-.015em}
 .ts-out[data-theme="firmes"] .ts-tt,.ts-out[data-theme="firmes"] .ts-rt{font-family:"Montserrat","Archivo",sans-serif;font-weight:800;letter-spacing:-.03em}
-.ts-out[data-theme="firmes"] .ts-card .glow,.ts-out[data-theme="firmes"] .ts-rt .glow{font-weight:300;color:#FFFFFF;text-shadow:0 0 40px rgba(0,31,255,.95)}
+.ts-out[data-theme="firmes"] .ts-card .glow,.ts-out[data-theme="firmes"] .ts-rt .glow{font-weight:300;color:#FFFFFF;text-shadow:0 0 40px rgba(24,102,176,.95)}
 .ts-out[data-theme="firmes"] .ts-ref,.ts-out[data-theme="firmes"] .ts-eye,.ts-out[data-theme="firmes"] .ts-rs,.ts-out[data-theme="firmes"] .ts-clock{font-family:"Montserrat",sans-serif;font-weight:600}
-.ts-out[data-theme="firmes"] .ts-ref{color:#9DABFF}
-.ts-out[data-theme="firmes"] .ts-vbox{background:linear-gradient(150deg,rgba(10,30,120,.82),rgba(0,10,58,.7));box-shadow:inset 0 0 0 1px rgba(120,140,255,.45);clip-path:none;border-radius:8px 70px 8px 8px}
+.ts-out[data-theme="firmes"] .ts-ref{color:#8FB5DD}
+.ts-out[data-theme="firmes"] .ts-vbox{background:linear-gradient(150deg,rgba(20,75,128,.82),rgba(13,59,102,.7));box-shadow:inset 0 0 0 1px rgba(110,160,215,.45);clip-path:none;border-radius:8px 70px 8px 8px}
 .ts-out[data-theme="firmes"] .ts-vt{font-family:"Montserrat","Archivo",sans-serif;font-weight:500}
-.ts-out[data-theme="firmes"] .ts-pn{font-family:"Montserrat",sans-serif;font-weight:800;color:#FFFFFF;text-shadow:0 0 60px rgba(0,31,255,.9)}
+.ts-out[data-theme="firmes"] .ts-pn{font-family:"Montserrat",sans-serif;font-weight:800;color:#FFFFFF;text-shadow:0 0 60px rgba(24,102,176,.9)}
 .ts-out[data-theme="firmes"] .ts-rlogo{filter:none}
 .ts-out[data-theme="firmes"] .ts-ts,.ts-out[data-theme="firmes"] .ts-pt,.ts-out[data-theme="firmes"] .ts-xt{font-family:"Montserrat","Archivo",sans-serif;font-style:normal}
 .ts-out[data-theme="firmes"] .ts-ts{font-weight:500}
@@ -307,7 +307,7 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-clock{font-size:26px;margin-top:4px}
 .ts-out[data-theme="resplandor"] .ts-restc{--halo:255,200,140}
 .ts-out[data-theme="permanecemos"] .ts-restc{--halo:255,214,10}
-.ts-out[data-theme="firmes"] .ts-restc{--halo:0,31,255}
+.ts-out[data-theme="firmes"] .ts-restc{--halo:24,102,176}
 .ts-out.obs .ts-rlogo{display:none}
 
 /* Imágenes y videos */

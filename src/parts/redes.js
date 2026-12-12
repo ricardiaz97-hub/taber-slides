@@ -58,15 +58,15 @@ var RD=(function(){
     resplandor:{name:'Resplandor',desc:'Azul de concierto y luz cálida',bg:'#050a22',sh:'5,10,34',fg:'#F7F1E8',fg2:'#D6DDF2',body:'#EEF0F8',acc:'#FFD9A6',line:'rgba(190,210,255,.45)',
       disp:'800 PX Archivo',dispLs:-.035,upper:false,serif:'italic 400 PX "Instrument Serif"',bodyF:'Archivo',monoF:'600 PX Archivo',monoLs:.2,monoUp:true,symK:.7,grade:'rs',sw:['#050a22','#3E6BFF','#FFD9A6'],
       accF:'italic 400 PX "Instrument Serif"',glow:'255,196,140',grad:['5,10,34','62,107,255','255,178,122','255,127,176'],paper:'#F4EFE7',ink:'#0B1238',inkRGB:'11,18,56',paperAcc:'#3150D8',hi:'#FFD9A6',onHi:'#050a22',lab:'#FFD9A6'},
-    /* Firmes en Jesús (50 años, 2027): azul marino y azul eléctrico del logo, blanco y el gris del manual de Taber.
+    /* Firmes en Jesús (50 años, 2027): Azul Taber #1866B0, blanco y gris #DDDDDD (manual de Taber).
        Montserrat de punta a punta: títulos en ExtraBold y el acento en Light (como «Montserrat / y su familia tipográfica» del manual).
        Símbolo = logo de los 50 años; nada girado; tarjetas con la esquina grande redondeada del manual. */
-    firmes:{name:'Firmes en Jesús',desc:'50 años: azul eléctrico y marino',bg:'#000A3A',sh:'0,10,58',fg:'#FFFFFF',fg2:'#DDE3FF',body:'#F2F4FF',acc:'#9DABFF',line:'rgba(120,140,255,.55)',
-      disp:'800 PX Montserrat',dispLs:-.025,upper:false,serif:'300 PX Montserrat',serifK:1,bodyF:'Montserrat',monoF:'600 PX Montserrat',monoLs:.2,monoUp:true,symK:1.3,grade:'none',sw:['#000A3A','#001FFF','#FFFFFF'],
-      accF:'300 PX Montserrat',glow:'0,31,255',grad:['0,10,58','0,31,255','120,145,255','24,102,176'],paper:'#FFFFFF',ink:'#000A3A',inkRGB:'0,10,58',paperAcc:'#001FFF',
-      hi:'#001FFF',onHi:'#FFFFFF',lab:'#AEBBFF',flat:true,fj:true}
+    firmes:{name:'Firmes en Jesús',desc:'50 años: Azul Taber, blanco y gris',bg:'#1866B0',sh:'13,59,102',fg:'#FFFFFF',fg2:'#DCE8F4',body:'#F1F6FB',acc:'#8FB5DD',line:'rgba(110,160,215,.55)',
+      disp:'800 PX Montserrat',dispLs:-.025,upper:false,serif:'300 PX Montserrat',serifK:1,bodyF:'Montserrat',monoF:'600 PX Montserrat',monoLs:.2,monoUp:true,symK:1.3,grade:'none',sw:['#0D3B66','#1866B0','#FFFFFF'],
+      accF:'300 PX Montserrat',glow:'24,102,176',grad:['13,59,102','24,102,176','110,160,215','24,102,176'],paper:'#FFFFFF',ink:'#0D3B66',inkRGB:'13,59,102',paperAcc:'#1866B0',
+      hi:'#1866B0',onHi:'#FFFFFF',lab:'#A9C6E6',flat:true,fj:true}
   };
-  /* logos de Firmes en Jesús: w = blanco, n = marino, b = azul eléctrico */
+  /* logos de Firmes en Jesús: w = blanco, n = azul Taber oscuro, b = Azul Taber */
   var FJI={},FJP=Promise.all([['w','%%FJ_50_W%%'],['n','%%FJ_50_N%%'],['b','%%FJ_50_B%%']].map(function(q){return new Promise(function(r){var im=new Image();im.onload=im.onerror=r;im.src=q[1];FJI[q[0]]=im})}));
   /* dibuja un logo de Firmes en Jesús centrado dentro de un cuadro (px de canvas) */
   function fjDraw(x,k,X,Y,W,H){var im=FJI[k];if(!im||!im.naturalWidth)return;var r=Math.min(W/im.naturalWidth,H/im.naturalHeight),w=im.naturalWidth*r,hh=im.naturalHeight*r;x.drawImage(im,X+(W-w)/2,Y+(H-hh)/2,w,hh)}
@@ -99,10 +99,10 @@ var RD=(function(){
     cx.globalCompositeOperation='destination-in';cx.fillStyle=pos==='abajo'?grad(cx,0,cv.height,0,0,[[0,'#000'],[1,'rgba(0,0,0,0)']]):grad(cx,0,0,0,cv.height,[[0,'#000'],[1,'rgba(0,0,0,0)']]);cx.fillRect(0,0,W,cv.height);
     x.drawImage(cv,0,pos==='abajo'?c.Hpx-cv.height:0);
   }
-  /* Firmes en Jesús: luz azul eléctrico desde el borde y una trama de cruces «+» (la del 50+) que se desvanece */
+  /* Firmes en Jesús: luz Azul Taber desde el borde y una trama de cruces «+» (la del 50+) que se desvanece */
   function fjBars(c,pos){
     var x=c.x,s=c.s,W=c.Wpx,H=c.Hpx,top=pos==='arriba',bh=Math.max(c.z.bars,70)*s*(c.fmt==='historia'?1.1:1.8);
-    x.save();x.globalCompositeOperation='screen';var g=x.createRadialGradient(W*.5,top?0:H,0,W*.5,top?0:H,Math.max(W,bh*2));g.addColorStop(0,'rgba(0,31,255,.62)');g.addColorStop(.6,'rgba(0,31,255,.16)');g.addColorStop(1,'rgba(0,31,255,0)');x.fillStyle=g;x.fillRect(0,0,W,H);x.restore();
+    x.save();x.globalCompositeOperation='screen';var g=x.createRadialGradient(W*.5,top?0:H,0,W*.5,top?0:H,Math.max(W,bh*2));g.addColorStop(0,'rgba(24,102,176,.62)');g.addColorStop(.6,'rgba(24,102,176,.16)');g.addColorStop(1,'rgba(24,102,176,0)');x.fillStyle=g;x.fillRect(0,0,W,H);x.restore();
     var step=(c.fmt==='slide'?20:24)*s,arm=3.4*s,lw=Math.max(1,1.3*s);x.save();x.fillStyle='#FFFFFF';
     for(var yy=0;yy<bh;yy+=step){var a=.5*(1-yy/bh);if(a<.04)break;x.globalAlpha=a;var py=top?yy+step*.6:H-yy-step*.6;
       for(var px=step*.5;px<W;px+=step){x.fillRect(px-arm,py-lw/2,arm*2,lw);x.fillRect(px-lw/2,py-arm,lw,arm*2)}}
