@@ -33,7 +33,8 @@ Se manda un JSON (o una lista de ellos). La respuesta es `{"ok":true}`, o `409` 
 | `{"cmd":"level","v":5}` | Intensidad, del 1 al 6. |
 | `{"cmd":"show","v":"descanso"}` | descanso, negro, fondo, texto, anuncios o media. |
 | `{"cmd":"bible","ref":"Juan 3:16-18"}` | Busca el pasaje y pasa el primer versículo. |
-| `{"cmd":"songs","setlist":{…}}` | Manda el `setlist.json` entero: Taber agrega o actualiza las canciones. |
+| `{"cmd":"songs","setlist":{…}}` | Manda el `setlist.json` entero: Taber agrega o actualiza las canciones y, si son 40 o menos, las pone como **Setlist de hoy**. |
+| `{"cmd":"setlist","setlist":{…}}` | Lo mismo, pero siempre lo toma como **Setlist de hoy** (lo que el equipo ve y descarga en `/letras`). El orden sale de un arreglo `order` (o `orden`, `setlist`, `list`, `items`) con las claves de `songs` (o objetos con `rel`/`id`/`name`); si no viene, del orden de las claves de `songs`. **Esto es lo que falta del lado de Arpa:** mandarlo cuando se arma o cambia el setlist del día. |
 | `{"cmd":"media","id":"m3","play":true}` | Pasa una imagen o un video a pantalla completa. `pos`: el segundo donde empieza. |
 | `{"cmd":"play"}` / `{"cmd":"pause"}` | Play o pausa del video que está en pantalla. |
 
@@ -70,3 +71,9 @@ taber.subir(archivo, archivo.name).then(m => taber.video(m.id, {play: true}));
 ```
 
 En la consola de Taber, en la pestaña Videos, se elige de dónde sale el sonido: «De Arpa» (normal), «De esta computadora» o «Sin sonido».
+
+## 5. Setlist de hoy para el equipo (`/letras`)
+
+- `GET /letras` (desde cualquier celular en el Wi‑Fi): página con las alabanzas del setlist de hoy, en orden. Se abre cada letra, se descarga una por una (.txt), todas juntas o se guarda en PDF. Se actualiza sola cada 30 s.
+- `GET /api/hoy`: `{at, src, songs:[{title, artist, lyrics}]}`. `src` es `arpa` o `manual`.
+- El setlist llega con la orden `setlist` (o `songs`), o se elige a mano en la consola (Canciones → Setlist de hoy → Cambiar). Se guarda en `biblioteca.json` (`hoy: {at, src, ids}`).

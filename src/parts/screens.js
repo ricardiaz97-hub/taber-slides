@@ -258,9 +258,36 @@ function arpaSongs(json){
     var lt=[];blocks.forEach(function(b){lt=lt.concat(b.ts)});
     out.push({id:uid(),arpa:a.id||rel,title:a.name||rel.replace(/\/$/,''),artist:a.artist||'',lyrics:txt,levels:levels,lt:lt.some(function(x){return x!=null})?lt:null});
   });
+  /* El orden del setlist, antes de ordenar por nombre: una lista de Arpa si la trae, si no el orden del archivo */
+  var keys=Object.keys(src),ord=null;
+  ['order','orden','setlist','list','items'].some(function(k){var a=json&&json[k];if(!Array.isArray(a)||!a.length)return false;
+    ord=a.map(function(x){if(typeof x==='string')return x;x=x||{};var r=x.rel||x.path||x.key||x.id;if(src[r])return r;for(var i=0;i<keys.length;i++){var s=src[keys[i]];if(s&&(s.id===r||x.name&&s.name===x.name))return keys[i]}return null});return true});
+  var pos={};out.forEach(function(s){pos[s.arpa]=s});
+  var seq=(ord||keys).map(function(rel){var a=rel&&src[rel];return a?(a.id||rel):null}).filter(function(id){return id&&pos[id]});
   out.sort(function(x,y){return x.title.localeCompare(y.title,'es')});
+  out.order=seq;
   return out;
 }
+/* ---------- Setlist de hoy ----------
+   Las canciones que se van a cantar, en orden. Llega de Arpa (orden «setlist» o «songs») o se elige a mano.
+   Se guarda en la biblioteca (D.hoy) y el equipo las ve y descarga en http://IP:7777/letras (página aparte, ver startLetras). */
+function hoySongs(){
+  if(!D.hoy||!Array.isArray(D.hoy.ids))return [];
+  return D.hoy.ids.map(function(id){return D.songs.filter(function(s){return s.id===id})[0]}).filter(Boolean);
+}
+function setHoyFromArpa(list,src){
+  var ids=(list.order||[]).map(function(a){var s=D.songs.filter(function(x){return x.arpa===a})[0];return s&&s.id}).filter(Boolean);
+  if(!ids.length)return 0;
+  D.hoy={at:Date.now(),src:src||'arpa',ids:ids};save();return ids.length;
+}
+/* Un setlist de verdad trae pocas canciones; canciones-arpa.json (todo el repertorio) no cuenta como «hoy» */
+var HOY_MAX=40;
+function arpaImport(json,fname){
+  var list=arpaSongs(json),r=mergeArpa(list),n=0;
+  if(/setlist/i.test(fname||'setlist')&&list.length<=HOY_MAX)n=setHoyFromArpa(list,'arpa');
+  return {add:r.add,upd:r.upd,hoy:n};
+}
+function arpaMsg(r){return 'De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas'+(r.hoy?' · setlist de hoy: '+r.hoy:'')}
 function mergeArpa(list){
   var add=0,upd=0;
   list.forEach(function(s){
@@ -631,7 +658,7 @@ function drawArpa(){
   var snd=h('select',{class:'u-sel','aria-label':'Sonido de los videos',onchange:function(e){D.set.maudio=e.target.value;save();if(C.tab==='media')drawLib();if(typeof drawTransport==='function')drawTransport()}},
     [['arpa','Sonido de videos: desde Arpa'],['aqui','Sonido de videos: desde esta compu'],['no','Videos sin sonido']].map(function(o){return h('option',{value:o[0],selected:(D.set.maudio||'arpa')===o[0]?'':null},o[1])}));
   A.appendChild(snd);
-  var fin=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=mergeArpa(arpaSongs(JSON.parse(t)));if(C.tab==='canciones')drawLib();API.toast('De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas')}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
+  var fin=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=arpaImport(JSON.parse(t),f.name);if(C.tab==='canciones')drawLib();API.toast(arpaMsg(r))}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
   A.appendChild(h('div',{class:'ts-row wrap'},
     h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){fin.click()}},'Traer canciones de Arpa'),
     h('button',{class:'u-btn sm',type:'button',onclick:arpaHelp},'¿Cómo conectar Arpa?'),fin));
@@ -683,13 +710,151 @@ function libSongs(b){
     if(!ul.children.length)ul.appendChild(h('li',{class:'ts-empty'},'No hay canciones con ese nombre.'));
   }
   list();
+  b.appendChild(hoyBox());
   var file=h('input',{type:'file',accept:'.txt,text/plain',multiple:true,hidden:true,onchange:function(e){
     var fs=[].slice.call(e.target.files);Promise.all(fs.map(function(f){return f.text().then(function(t){return {id:uid(),title:f.name.replace(/\.[^.]+$/,''),lyrics:t,levels:{}}})})).then(function(arr){arr.forEach(function(s){D.songs.push(s)});save();drawLib();API.toast(arr.length+(arr.length===1?' canción agregada':' canciones agregadas'))});e.target.value=''}});
   b.appendChild(q);b.appendChild(ul);
-  var arpaIn=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=mergeArpa(arpaSongs(JSON.parse(t)));drawLib();API.toast('De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas')}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
+  var arpaIn=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=arpaImport(JSON.parse(t),f.name);drawLib();API.toast(arpaMsg(r))}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
   b.appendChild(h('div',{class:'ts-row wrap'},h('button',{class:'u-btn pri sm',type:'button',onclick:function(){editSong(null)}},'+ Añadir canción'),h('button',{class:'u-btn sm',type:'button',onclick:function(){file.click()}},'Importar .txt'),h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){arpaIn.click()}},'Traer de Arpa'),file,arpaIn));
   b.appendChild(h('p',{class:'ts-hint'},'Líneas por pantalla: ',h('select',{class:'u-sel ts-mini',onchange:function(e){D.set.lines=+e.target.value;save();if(C.songId)selectSong(C.songId);drawLib()}},[1,2,3,4].map(function(n){return h('option',{value:n,selected:D.set.lines===n?'':null},String(n))}))));
 }
+function hoyWhen(at){
+  if(!at)return '';var d=new Date(at),now=new Date();
+  var same=d.toDateString()===now.toDateString();
+  return same?'hoy, '+d.toLocaleTimeString('es',{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString('es',{weekday:'short',day:'numeric',month:'short'});
+}
+function hoyBox(){
+  var list=hoySongs(),box=h('section',{class:'ts-hoy','aria-label':'Setlist de hoy'});
+  box.appendChild(h('div',{class:'ts-hoyh'},h('b',{},'Setlist de hoy'),
+    list.length?h('small',{},(D.hoy.src==='arpa'?'De Arpa':'Elegido aquí')+' · '+hoyWhen(D.hoy.at)):null));
+  if(list.length){
+    box.appendChild(h('ol',{class:'ts-hoyl'},list.map(function(s,i){
+      return h('li',{},h('button',{type:'button',class:'ts-hoyb','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('span',{},String(i+1)),h('b',{},s.title||'Sin título')))})));
+  }else box.appendChild(h('p',{class:'ts-hint'},'Cuando Arpa mande el setlist, las alabanzas salen aquí. También puedes elegirlas tú.'));
+  box.appendChild(h('div',{class:'ts-row wrap'},
+    list.length?h('button',{class:'u-btn pri sm',type:'button',onclick:hoyTeam},'Letras para el equipo'):null,
+    h('button',{class:'u-btn sm',type:'button',onclick:hoyPick},list.length?'Cambiar':'Elegir canciones')));
+  return box;
+}
+/* Elegir a mano las canciones de hoy: se marcan en el orden en que se van a cantar */
+function hoyPick(){
+  var ids=hoySongs().map(function(s){return s.id}),q='';
+  var cnt=h('small',{class:'ts-hint'}),ul=h('ol',{class:'ts-hoypick'});
+  function draw(){
+    ul.innerHTML='';var f=noAcc(q);
+    var all=ids.map(function(id){return D.songs.filter(function(s){return s.id===id})[0]}).filter(Boolean)
+      .concat(D.songs.filter(function(s){return ids.indexOf(s.id)<0&&(!f||noAcc(s.title+' '+(s.artist||'')).indexOf(f)>=0)}));
+    all.forEach(function(s){var k=ids.indexOf(s.id);
+      ul.appendChild(h('li',{},h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:k>=0,onchange:function(e){if(e.target.checked)ids.push(s.id);else ids.splice(ids.indexOf(s.id),1);draw()}}),
+        k>=0?h('span',{class:'ts-hoyn'},String(k+1)):null,h('span',{},s.title||'Sin título'))))});
+    cnt.textContent=ids.length?ids.length+(ids.length===1?' canción elegida':' canciones elegidas')+', en el orden en que las marcaste.':'Marca las canciones en el orden en que se van a cantar.';
+  }
+  var close=API.dlg('Setlist de hoy',h('div',{class:'ts-form'},
+    h('input',{class:'u-in',type:'search',placeholder:'Buscar canción',oninput:function(e){q=e.target.value;draw()}}),cnt,ul),
+    [h('button',{class:'u-btn',type:'button',onclick:function(){ids=[];draw()}},'Vaciar'),
+     h('button',{class:'u-btn pri',type:'button',onclick:function(){D.hoy=ids.length?{at:Date.now(),src:'manual',ids:ids.slice()}:null;save();close();drawLib()}},'Guardar')]);
+  draw();
+}
+function hoyUrl(){var ip=Link.srv&&(Link.srv.ips||[])[0];return ip?'http://'+ip+':'+Link.srv.port+'/letras':''}
+function hoyTeam(){
+  var url=hoyUrl();
+  var body=url?h('div',{},
+      h('p',{},'Que abran esta dirección en el celular, conectados al Wi‑Fi de la iglesia:'),
+      h('div',{class:'ts-url'},h('b',{},url)),
+      h('p',{class:'ts-hint'},'Ahí ven las letras del setlist de hoy y las pueden descargar (una por una, todas juntas o en PDF). Se actualiza sola cuando cambia el setlist: no hay que mandarles nada.'))
+    :h('div',{},h('p',{},'La página para el equipo funciona cuando Taber está abierto desde el programa ',h('b',{},'Taber Screens'),' de la iglesia.'),
+      h('p',{class:'ts-hint'},'Ábrelo con ABRIR TABER SCREENS y vuelve a tocar este botón para ver la dirección.'));
+  var acts=[];
+  if(url){
+    acts.push(h('button',{class:'u-btn',type:'button',onclick:function(){var ok=function(){API.toast('Dirección copiada')};
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(ok,function(){prompt('Copia la dirección:',url)});else prompt('Copia la dirección:',url)}},'Copiar dirección'));
+    acts.push(h('button',{class:'u-btn',type:'button',onclick:function(){window.open('/letras','_blank')}},'Ver la página'));
+  }
+  var close=API.dlg('Letras para el equipo',body,acts.concat([h('button',{class:'u-btn pri',type:'button',onclick:function(){close()}},'Listo')]),true);
+}
+
+/* =====================================================================
+   PÁGINA /letras: el setlist de hoy para el equipo (celular)
+   La sirve el programa Taber Screens; lee /api/hoy y se actualiza sola.
+   ===================================================================== */
+function startLetras(){
+  document.title='Setlist de hoy · Taber';
+  document.body.className='tl-page';document.body.innerHTML='';
+  var st=document.createElement('style');st.textContent=LETRAS_CSS;document.head.appendChild(st);
+  var main=h('main',{class:'tl-wrap'});document.body.appendChild(main);
+  var last='',data=null;
+  function clean(l){return String(l).replace(/\*/g,'').trim()}
+  function blocks(lyr){
+    var out=[],cur=null;
+    String(lyr||'').replace(/\r/g,'').split('\n').forEach(function(raw){var l=raw.trim(),m=/^\[(.+)\]$/.exec(l);
+      if(m||SEC_RE.test(l)&&l.length<30){cur={name:(m?m[1]:l.replace(/:$/,'')).trim(),lines:[]};out.push(cur);return}
+      if(!cur){cur={name:'',lines:[]};out.push(cur)}
+      cur.lines.push(clean(l));
+    });
+    out.forEach(function(b){while(b.lines.length&&!b.lines[b.lines.length-1])b.lines.pop();while(b.lines.length&&!b.lines[0])b.lines.shift()});
+    return out.filter(function(b){return b.lines.length});
+  }
+  function txt(s){return (s.title||'')+(s.artist?' — '+s.artist:'')+'\n\n'+blocks(s.lyrics).map(function(b){return (b.name?'['+b.name+']\n':'')+b.lines.join('\n')}).join('\n\n')+'\n'}
+  function fname(n){return String(n||'letra').replace(/[\\\/:*?"<>|]+/g,' ').trim().slice(0,80)||'letra'}
+  function dl(name,text){
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text.replace(/\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));a.download=fname(name)+'.txt';
+    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+  }
+  function day(at){return at?new Date(at).toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'}):''}
+  function draw(){
+    main.innerHTML='';
+    var songs=data&&data.songs||[];
+    main.appendChild(h('header',{class:'tl-head'},h('span',{class:'tl-mark'},'Taber'),h('h1',{},'Setlist de hoy'),
+      songs.length?h('p',{},day(data.at)+' · '+songs.length+(songs.length===1?' alabanza':' alabanzas')):null));
+    if(!data){main.appendChild(h('p',{class:'tl-empty'},'Cargando…'));return}
+    if(data.err){main.appendChild(h('p',{class:'tl-empty'},'No me pude conectar con Taber Screens. Revisa que estés en el Wi‑Fi de la iglesia y vuelve a intentar.'));return}
+    if(!songs.length){main.appendChild(h('p',{class:'tl-empty'},'Todavía no hay setlist para hoy. Esta página se actualiza sola en cuanto llegue.'));return}
+    main.appendChild(h('div',{class:'tl-acts'},
+      h('button',{type:'button',class:'tl-btn pri',onclick:function(){dl('Setlist '+new Date(data.at||Date.now()).toLocaleDateString('es',{day:'numeric',month:'short'}),songs.map(txt).join('\n\n— — —\n\n'))}},'Descargar todas'),
+      h('button',{type:'button',class:'tl-btn',onclick:function(){[].forEach.call(main.querySelectorAll('details'),function(d){d.open=true});setTimeout(function(){window.print()},60)}},'Guardar en PDF')));
+    songs.forEach(function(s,i){
+      var bl=blocks(s.lyrics);
+      main.appendChild(h('details',{class:'tl-song'},
+        h('summary',{},h('span',{class:'tl-n'},String(i+1)),h('span',{class:'tl-t'},h('b',{},s.title||'Sin título'),s.artist?h('small',{},s.artist):null),h('span',{class:'tl-chev','aria-hidden':'true'})),
+        h('div',{class:'tl-body'},
+          bl.map(function(b){return h('div',{class:'tl-sec'},b.name?h('h3',{},b.name):null,h('p',{},b.lines.map(function(l,j){return [j?h('br'):null,l]})))}),
+          h('button',{type:'button',class:'tl-btn sm',onclick:function(){dl(s.title,txt(s))}},'Descargar esta letra'))));
+    });
+    main.appendChild(h('p',{class:'tl-foot'},'Se actualiza sola cuando cambia el setlist.'));
+  }
+  function load(){
+    fetch('/api/hoy',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+      if(t===last&&data)return;last=t;var open=[].map.call(main.querySelectorAll('details'),function(d){return d.open});
+      data=JSON.parse(t);draw();[].forEach.call(main.querySelectorAll('details'),function(d,i){if(open[i])d.open=true});
+    }).catch(function(){if(!data){data={err:true};draw()}});
+  }
+  draw();load();setInterval(load,30000);
+}
+var LETRAS_CSS='\
+body.tl-page{margin:0!important;padding:0!important;min-height:100vh;overflow:auto!important;background:#EEEEEE;color:#0D3B66;font:16px/1.5 "Montserrat","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}\
+.tl-wrap{max-width:640px;margin:0 auto;padding:0 14px 40px}\
+.tl-head{background:#1866B0;color:#fff;margin:0 -14px 16px;padding:22px 20px 20px;border-radius:0 0 28px 0}\
+.tl-mark{display:inline-block;font-weight:800;font-size:13px;letter-spacing:.02em;background:rgba(255,255,255,.18);padding:3px 9px;border-radius:8px}\
+.tl-head h1{margin:10px 0 2px;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}\
+.tl-head p{margin:0;opacity:.85;font-size:14px}\
+.tl-head p::first-letter{text-transform:uppercase}\
+.tl-acts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}\
+.tl-btn{font:600 15px/1 "Montserrat","Segoe UI",system-ui,sans-serif;border:1px solid #C4C4C4;background:#fff;color:#0D3B66;border-radius:12px;padding:13px 16px;cursor:pointer}\
+.tl-btn.pri{background:#1866B0;border-color:#1866B0;color:#fff}\
+.tl-btn.sm{padding:10px 14px;font-size:14px;margin-top:6px}\
+.tl-song{background:#fff;border-radius:16px;margin:0 0 10px;box-shadow:0 1px 0 rgba(13,59,102,.06);overflow:hidden}\
+.tl-song summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}\
+.tl-song summary::-webkit-details-marker{display:none}\
+.tl-n{flex:none;width:30px;height:30px;border-radius:9px;background:#E6EEF7;color:#1866B0;display:grid;place-items:center;font-weight:800;font-size:14px}\
+.tl-t{flex:1;min-width:0}.tl-t b{display:block;font-weight:700;font-size:17px;line-height:1.25}.tl-t small{display:block;color:#707580;font-size:13px}\
+.tl-chev{flex:none;width:10px;height:10px;border-right:2px solid #1866B0;border-bottom:2px solid #1866B0;transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .2s}\
+.tl-song[open] .tl-chev{transform:rotate(-135deg);margin-top:4px}\
+.tl-body{padding:0 16px 16px 58px}\
+.tl-sec{margin:0 0 14px}.tl-sec h3{margin:0 0 2px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1866B0}.tl-sec p{margin:0;font-size:16px}\
+.tl-empty{background:#fff;border-radius:16px;padding:18px;color:#444A55}\
+.tl-foot{text-align:center;color:#707580;font-size:13px;margin-top:18px}\
+@media print{body.tl-page{background:#fff}.tl-acts,.tl-foot,.tl-btn,.tl-chev{display:none!important}.tl-head{background:none;color:#0D3B66;padding:0 0 8px;margin:0 0 8px}.tl-mark{background:#1866B0;color:#fff}.tl-song{box-shadow:none;border-top:1px solid #DDDDDD;border-radius:0;break-inside:avoid}.tl-body{padding-left:16px}}';
+
 function selectSong(id){
   var s=D.songs.filter(function(x){return x.id===id})[0];if(!s)return;
   C.songId=id;C.item={kind:'song',song:s};C.cards=parseSong(s);C.live=-1;drawCards();
@@ -1171,7 +1336,7 @@ function arpaDesc(c){
   var k=c.cmd;
   return k==='song'?'Canción '+(c.title||c.id||'')+(c.section?' · '+c.section:''):k==='next'?'Siguiente':k==='prev'?'Anterior':k==='card'?'Pantalla '+((+c.i||0)+1):
     k==='level'?'Intensidad '+(c.v||c.level):k==='show'?({descanso:'Descanso',negro:'Negro',fondo:'Solo fondo',texto:'Letra',anuncios:'Anuncios',media:'Video'}[c.v||c.show]||'Mostrar'):
-    k==='text'?'Letra suelta':k==='bible'?'Biblia '+(c.ref||''):k==='media'?'Video '+(c.name||''):k==='play'?'Reproducir':k==='pause'?'Pausa':k==='songs'?'Lista de canciones':k;
+    k==='text'?'Letra suelta':k==='bible'?'Biblia '+(c.ref||''):k==='media'?'Video '+(c.name||''):k==='play'?'Reproducir':k==='pause'?'Pausa':k==='songs'?'Lista de canciones':k==='setlist'?'Setlist de hoy':k;
 }
 Link.onArpa=function(c){
   if(!c||!c.cmd)return;
@@ -1220,7 +1385,7 @@ Link.onArpa=function(c){
   }
   else if(k==='play')mPlay();
   else if(k==='pause')mPause();
-  else if(k==='songs'&&c.setlist){var r=mergeArpa(arpaSongs(c.setlist));if(C.tab==='canciones')drawLib();API.toast('De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas')}
+  else if((k==='songs'||k==='setlist')&&c.setlist){var r=arpaImport(c.setlist,k==='setlist'?'setlist':(c.name||'setlist'));if(k==='setlist'&&!r.hoy&&c.setlist)r.hoy=setHoyFromArpa(arpaSongs(c.setlist),'arpa');if(C.tab==='canciones')drawLib();API.toast(arpaMsg(r))}
 };
 
 /* ---------- Centro: pantallas del elemento elegido ---------- */
@@ -1378,6 +1543,7 @@ function syncServerBibles(){
    ARRANQUE
    ===================================================================== */
 function boot(){
+  if(window.TS_IS_LETRAS){startLetras();return}
   if(window.TS_IS_OUTPUT){startOutput();return}
   if(!$('.u-app'))return;
   API.onChange=function(){deckDirty=true;scheduleDeck(1500)};

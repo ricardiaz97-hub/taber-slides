@@ -22,8 +22,10 @@ function h(tag,props){
 }
 
 var DEFAULT_LOGO='%%LOGO%%';
+/* ¿Esta ventana es la página del setlist de hoy para el equipo (/letras)? Tampoco arma el editor */
+window.TS_IS_LETRAS=/(^|\/)letras\/?$/i.test(location.pathname)||/(^|[?&#])letras(\b|=|$)/i.test((location.search||'').slice(1)+'&'+(location.hash||'').slice(1));
 /* ¿Esta ventana es una pantalla (proyector u OBS)? */
-window.TS_IS_OUTPUT=/(^|\/)(pantalla|obs)\/?$/i.test(location.pathname)||/(^|[?&#])(pantalla|obs)(\b|=|$)/i.test((location.search||'').slice(1)+'&'+(location.hash||'').slice(1));
+window.TS_IS_OUTPUT=window.TS_IS_LETRAS||/(^|\/)(pantalla|obs)\/?$/i.test(location.pathname)||/(^|[?&#])(pantalla|obs)(\b|=|$)/i.test((location.search||'').slice(1)+'&'+(location.hash||'').slice(1));
 var ACCENTS=[['naranja','Naranja','#FF7A1A'],['azul','Azul','#2E8BFF'],['morado','Morado','#A35BFF'],['amarillo','Amarillo','#FFD21F'],['verde','Verde','#2ED47A'],['rosa','Rosa','#FF5FA2']];
 var ACC={};ACCENTS.forEach(function(a){ACC[a[0]]=a[2]});
 var LS='taber-slides-studio:v1';

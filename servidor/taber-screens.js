@@ -4,10 +4,11 @@
    - http://localhost:7777          → la consola (Taber)
    - http://IP-DE-ESTA-PC:7777/pantalla → en el navegador de cada pantalla o televisor
    - http://localhost:7777/obs      → Fuente de navegador en OBS (letras con fondo transparente)
+   - http://IP-DE-ESTA-PC:7777/letras → Setlist de hoy: el equipo ve y descarga las letras desde el celular
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=6;
+const TABER_SERVER_V=7;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -240,7 +241,7 @@ const server=http.createServer(async(req,res)=>{
     /* Desde otro aparato (televisor, otra compu) la dirección corta ya abre la pantalla */
     const local=/^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress||'');
     if(req.method==='GET'&&(p==='/'||p==='/index.html')&&!local){res.writeHead(302,{Location:'/pantalla'});return res.end()}
-    if(req.method==='GET'&&(p==='/'||p==='/index.html'||p==='/pantalla'||p==='/obs'||p==='/consola')){
+    if(req.method==='GET'&&(p==='/'||p==='/index.html'||p==='/pantalla'||p==='/obs'||p==='/consola'||p==='/letras')){
       return send(res,200,fs.readFileSync(INDEX),'text/html; charset=utf-8');
     }
     /* Revisar ahora si hay versión nueva (la consola lo pide al abrir, y también al volver a abrir el .bat) */
@@ -271,6 +272,14 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/canciones-arpa.json'){
       for(const d of [DATA_DIR,path.dirname(process.execPath),process.cwd(),path.join(__dirname,'..'),__dirname]){const f=path.join(d,'canciones-arpa.json');if(fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8')}
       return send(res,404,'No existe');
+    }
+    /* Setlist de hoy: solo las canciones que eligió la consola (o mandó Arpa), para la página /letras del equipo */
+    if(p==='/api/hoy'&&req.method==='GET'){
+      let lib=null;try{lib=JSON.parse(fs.readFileSync(LIB,'utf8'))}catch(e){}
+      const hoy=lib&&lib.hoy&&Array.isArray(lib.hoy.ids)?lib.hoy:null,songs=lib&&Array.isArray(lib.songs)?lib.songs:[];
+      const out=[];
+      if(hoy)hoy.ids.forEach(function(id){const s=songs.filter(function(x){return x&&x.id===id})[0];if(s)out.push({title:s.title||'',artist:s.artist||'',lyrics:s.lyrics||''})});
+      return send(res,200,JSON.stringify({at:hoy&&hoy.at||0,src:hoy&&hoy.src||'',name:hoy&&hoy.name||'',songs:out}),'application/json; charset=utf-8');
     }
     if(p==='/api/biblioteca'&&req.method==='GET'){
       if(!fs.existsSync(LIB))return send(res,404,'{}','application/json');
@@ -382,6 +391,7 @@ server.listen(PORT,'0.0.0.0',()=>{
   else console.log('\n   No encontré una red. Conecta esta computadora al Wi-Fi.');
   console.log('\n   OBS (Fuente de navegador):   http://localhost:'+PORT+'/obs');
   if(list.length)console.log('   Controlar desde otro aparato: http://'+list[0]+':'+PORT+'/consola');
+  if(list.length)console.log('   Letras del setlist de hoy (celulares): http://'+list[0]+':'+PORT+'/letras');
   console.log('\n   Las pantallas tienen que estar en la misma red Wi-Fi.');
   console.log('   Las canciones se guardan en: '+LIB);
   console.log('   No cierres esta ventana mientras dure el culto.\n');
