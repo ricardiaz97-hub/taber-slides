@@ -5,6 +5,7 @@
    taber.conectar();
    taber.cancion({id:'mi-cancion/', section:'Coro'});        // pasa la letra de esa sección a las pantallas
    taber.siguiente(); taber.descanso(); taber.intensidad(5);
+   taber.setlistHoy(setlistJson, ['cancion-1/','cancion-2/']);  // el setlist del día: el equipo lo descarga en /letras
    taber.subir(archivo, 'video.mp4');                        // manda un archivo a Taber
    taber.video('m3', {play:true});                           // proyecta un video; el audio lo pone Arpa
    taber.seguirVideo(elementoVideoOAudio);                   // Arpa reproduce el audio al mismo tiempo que las pantallas
@@ -81,6 +82,10 @@ function TaberPuente(base){
     negro:function(){return orden({cmd:'show',v:'negro'})},
     biblia:function(ref){return orden({cmd:'bible',ref:ref})},
     canciones:function(setlist){return orden({cmd:'songs',setlist:setlist})},    // el setlist.json entero: Taber agrega o actualiza
+    /* Setlist de hoy: lo que el equipo ve y descarga en http://IP:7777/letras.
+       setlist = el setlist.json ({songs:{clave:{id,name,artist,lyrics,markers}}}).
+       ordenLista (opcional) = las claves de setlist.songs en el orden en que se van a cantar. */
+    setlistHoy:function(setlist,ordenLista){var s=Object.assign({},setlist);if(ordenLista&&ordenLista.length)s.order=ordenLista;return orden({cmd:'setlist',setlist:s})},
     /* Archivos */
     archivos:function(){return fetch(base+'/api/media',{cache:'no-store'}).then(function(r){return r.json()}).then(function(l){media=l;return l})},
     subir:function(datos,nombre,tipo){return post('/api/media?from=arpa&name='+encodeURIComponent(nombre||datos.name||'archivo'),datos,tipo||datos.type||'application/octet-stream')},
