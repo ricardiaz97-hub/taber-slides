@@ -579,20 +579,25 @@ function buildSide(){
   var restT=h('input',{class:'u-in',type:'text',value:D.set.restTitle,oninput:function(e){D.set.restTitle=e.target.value;save();clearTimeout(restT._t);restT._t=setTimeout(push,400)}});
   var restS=h('input',{class:'u-in',type:'text',value:D.set.restSub,oninput:function(e){D.set.restSub=e.target.value;save();clearTimeout(restS._t);restS._t=setTimeout(push,400)}});
   el.transport=transport();
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'En vivo'),el.pv,el.liveBar,el.transport,el.bigs));
-  el.arpaSec=h('div',{class:'ts-sec ts-arpasec',id:'tsArpa'},h('h2',{class:'u-h'},'Arpa'),el.arpa);
+  /* «En vivo» queda fijo arriba; los ajustes van en pestañas debajo, así nunca se pierde de vista la pantalla */
+  var SIDE_TABS=[['letra','Letra'],['fondo','Fondo'],['descanso','Descanso'],['arpa','Arpa'],['pantallas','Pantallas']];
+  el.sideTabs=h('div',{class:'ts-stabs',role:'tablist','aria-label':'Ajustes'},SIDE_TABS.map(function(x){
+    return h('button',{type:'button',role:'tab','data-k':x[0],onclick:function(){sideTab(x[0])}},x[1])}));
+  el.side.appendChild(h('div',{class:'ts-sec ts-livesec'},h('h2',{class:'u-h'},'En vivo'),el.pv,el.liveBar,el.transport,el.bigs,el.sideTabs));
+  el.arpaSec=h('div',{class:'ts-sec ts-arpasec',id:'tsArpa','data-tab':'arpa'},h('h2',{class:'u-h'},'Arpa'),el.arpa);
   el.side.appendChild(el.arpaSec);
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Tamaño'),el.tzBox));
+  el.side.appendChild(h('div',{class:'ts-sec','data-tab':'letra'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
+  el.side.appendChild(h('div',{class:'ts-sec','data-tab':'letra'},h('h2',{class:'u-h'},'Tamaño'),el.tzBox));
   var songBgChk=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.songBg!==false,onchange:function(e){D.set.songBg=e.target.checked;save();push()}}),'Usar el video de fondo de cada canción');
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,songBgChk,lite));
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantalla de descanso'),
+  el.side.appendChild(h('div',{class:'ts-sec','data-tab':'fondo'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,songBgChk,lite));
+  el.side.appendChild(h('div',{class:'ts-sec','data-tab':'descanso'},h('h2',{class:'u-h'},'Pantalla de descanso'),
     h('div',{class:'u-field'},h('span',{class:'u-lab'},'Título'),restT),h('div',{class:'u-field'},h('span',{class:'u-lab'},'Debajo'),restS),
     (function(){var out=h('output',{},Math.round((D.set.logoK||1)*100)+'%'),t=0;
       return h('div',{class:'u-field'},h('label',{for:'ts-lk'},'Tamaño del logo ',out),h('input',{type:'range',class:'u-rng',id:'ts-lk',min:.5,max:1.4,step:.05,value:D.set.logoK||1,
         oninput:function(e){D.set.logoK=+e.target.value;out.textContent=Math.round(e.target.value*100)+'%';save();clearTimeout(t);t=setTimeout(push,200)}}))})(),
     h('p',{class:'ts-hint'},'Sale en vez del negro entre canciones. El logo es lo principal; el título y el texto de abajo pueden quedar vacíos. Usa el logo de Ajustes en Anuncios.')));
-  el.side.appendChild(h('div',{class:'ts-sec'},h('h2',{class:'u-h'},'Pantallas'),el.conn));
+  el.side.appendChild(h('div',{class:'ts-sec','data-tab':'pantallas'},h('h2',{class:'u-h'},'Pantallas'),el.conn));
+  sideTab(sideTabK());
   drawBgs();drawLiveBar();drawTransport();
   Link.on(drawConn);drawConn();
   Link.on(drawArpa);drawArpa();
@@ -663,9 +668,16 @@ function drawArpa(){
     h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){fin.click()}},'Traer canciones de Arpa'),
     h('button',{class:'u-btn sm',type:'button',onclick:arpaHelp},'¿Cómo conectar Arpa?'),fin));
 }
+function sideTabK(){try{return localStorage.getItem('taber-side-tab')||'letra'}catch(e){return 'letra'}}
+function sideTab(k){
+  if(!el.side)return;try{localStorage.setItem('taber-side-tab',k)}catch(e){}
+  [].forEach.call(el.side.querySelectorAll('[data-tab]'),function(s){s.hidden=s.getAttribute('data-tab')!==k});
+  [].forEach.call(el.sideTabs.children,function(b){b.setAttribute('aria-selected',b.getAttribute('data-k')===k?'true':'false')});
+}
 function goArpa(){
   if(!document.body.classList.contains('ts-mode'))setMode('pantallas');
   if(!el.arpaSec)return;
+  sideTab('arpa');
   var sc=el.arpaSec.parentNode;while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentNode;
   if(sc&&sc!==document.body)sc.scrollTo({top:sc.scrollTop+el.arpaSec.getBoundingClientRect().top-sc.getBoundingClientRect().top,behavior:'smooth'});
   el.arpaSec.classList.remove('flash');void el.arpaSec.offsetWidth;el.arpaSec.classList.add('flash');

@@ -362,3 +362,13 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-pill[aria-current="true"]{background:var(--ui-acc);border-color:var(--ui-acc);color:#fff}
 .ts-pill[aria-current="true"] span{background:rgba(255,255,255,.22);color:#fff}
 .ts-pill:focus-visible{outline:2px solid var(--ui-acc);outline-offset:2px}
+
+/* Columna derecha: «En vivo» fijo arriba y los ajustes en pestañas */
+.ts-livesec{position:sticky;top:0;z-index:3;background:var(--n-card,var(--ui-panel));padding-bottom:10px}
+.ts-stabs{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:12px;background:var(--ui-panel-hi);margin-top:4px}
+.ts-stabs button{flex:1 1 auto;border:0;background:transparent;color:var(--ui-muted);font:600 13px/1 var(--ui-body,system-ui),sans-serif;padding:9px 8px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.ts-stabs button:hover{color:var(--ui-fg)}
+.ts-stabs button[aria-selected="true"]{background:var(--ui-acc);color:#fff}
+.ts-stabs button:focus-visible{outline:2px solid var(--ui-acc);outline-offset:1px}
+.ts-side [data-tab][hidden]{display:none!important}
+@media (max-width:980px){.ts-livesec{position:static}}
