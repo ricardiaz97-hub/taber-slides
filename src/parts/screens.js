@@ -658,7 +658,7 @@ function drawArpa(){
   var snd=h('select',{class:'u-sel','aria-label':'Sonido de los videos',onchange:function(e){D.set.maudio=e.target.value;save();if(C.tab==='media')drawLib();if(typeof drawTransport==='function')drawTransport()}},
     [['arpa','Sonido de videos: desde Arpa'],['aqui','Sonido de videos: desde esta compu'],['no','Videos sin sonido']].map(function(o){return h('option',{value:o[0],selected:(D.set.maudio||'arpa')===o[0]?'':null},o[1])}));
   A.appendChild(snd);
-  var fin=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=arpaImport(JSON.parse(t),f.name);if(C.tab==='canciones')drawLib();API.toast(arpaMsg(r))}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
+  var fin=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];if(!f)return;f.text().then(function(t){var r=arpaImport(JSON.parse(t),f.name);if(C.tab==='canciones')drawLib();drawCards();API.toast(arpaMsg(r))}).catch(function(){API.toast('Ese archivo no es de Arpa (setlist.json o canciones-arpa.json).')});e.target.value=''}});
   A.appendChild(h('div',{class:'ts-row wrap'},
     h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){fin.click()}},'Traer canciones de Arpa'),
     h('button',{class:'u-btn sm',type:'button',onclick:arpaHelp},'¿Cómo conectar Arpa?'),fin));
@@ -733,8 +733,31 @@ function hoyBox(){
   }else box.appendChild(h('p',{class:'ts-hint'},'Cuando Arpa mande el setlist, las alabanzas salen aquí. También puedes elegirlas tú.'));
   box.appendChild(h('div',{class:'ts-row wrap'},
     list.length?h('button',{class:'u-btn pri sm',type:'button',onclick:hoyTeam},'Letras para el equipo'):null,
+    h('button',{class:'u-btn sm',type:'button',title:'Le pide a Arpa el setlist de hoy. Si Arpa no está conectada, deja elegir el setlist.json',onclick:hoyAsk},'Traer de Arpa'),
     h('button',{class:'u-btn sm',type:'button',onclick:hoyPick},list.length?'Cambiar':'Elegir canciones')));
   return box;
+}
+/* Pills arriba de las pantallas: las canciones de hoy en orden, para saltar de una a otra con un toque */
+function hoyPills(){
+  var list=hoySongs();if(!list.length)return null;
+  var cur=C.item&&C.item.kind==='song'?C.songId:null;
+  return h('nav',{class:'ts-pills','aria-label':'Setlist de hoy'},h('small',{},'Hoy'),list.map(function(s,i){
+    return h('button',{type:'button',class:'ts-pill','aria-current':cur===s.id?'true':'false',onclick:function(){C.tab='canciones';selectSong(s.id)}},h('span',{},String(i+1)),s.title||'Sin título')}));
+}
+/* «Traer de Arpa»: le pide el setlist a Arpa (servidor → evento pedir-setlist). Sin Arpa conectada, se elige el archivo */
+var hoyAskT=0,hoyFile=null;
+function hoyPickFile(){
+  if(!hoyFile){hoyFile=h('input',{type:'file',accept:'.json',hidden:true,onchange:function(e){var f=e.target.files[0];e.target.value='';if(!f)return;
+    f.text().then(function(t){var r=arpaImport(JSON.parse(t),/setlist/i.test(f.name)?f.name:'setlist');drawLib();drawCards();API.toast(arpaMsg(r))}).catch(function(){API.toast('Ese archivo no es el setlist.json de Arpa.')})}});document.body.appendChild(hoyFile)}
+  hoyFile.click();
+}
+function hoyAsk(){
+  if(!Link.srv||!Link.arpa){API.toast(Link.srv?'Arpa no está conectada: elige el setlist.json de la carpeta Stageline.':'Elige el setlist.json de la carpeta Stageline.');hoyPickFile();return}
+  fetch('/api/pedir-setlist',{method:'POST'}).then(function(r){return r.json()}).then(function(j){
+    if(!j.arpa){API.toast('Arpa no está conectada: elige el setlist.json.');hoyPickFile();return}
+    API.toast('Pidiendo el setlist a Arpa…');clearTimeout(hoyAskT);
+    hoyAskT=setTimeout(function(){API.toast('Arpa no respondió. Puedes elegir el setlist.json a mano.')},8000);
+  }).catch(function(){hoyPickFile()});
 }
 /* Elegir a mano las canciones de hoy: se marcan en el orden en que se van a cantar */
 function hoyPick(){
@@ -752,7 +775,7 @@ function hoyPick(){
   var close=API.dlg('Setlist de hoy',h('div',{class:'ts-form'},
     h('input',{class:'u-in',type:'search',placeholder:'Buscar canción',oninput:function(e){q=e.target.value;draw()}}),cnt,ul),
     [h('button',{class:'u-btn',type:'button',onclick:function(){ids=[];draw()}},'Vaciar'),
-     h('button',{class:'u-btn pri',type:'button',onclick:function(){D.hoy=ids.length?{at:Date.now(),src:'manual',ids:ids.slice()}:null;save();close();drawLib()}},'Guardar')]);
+     h('button',{class:'u-btn pri',type:'button',onclick:function(){D.hoy=ids.length?{at:Date.now(),src:'manual',ids:ids.slice()}:null;save();close();drawLib();drawCards()}},'Guardar')]);
   draw();
 }
 function hoyUrl(){var ip=Link.srv&&(Link.srv.ips||[])[0];return ip?'http://'+ip+':'+Link.srv.port+'/letras':''}
@@ -1385,7 +1408,7 @@ Link.onArpa=function(c){
   }
   else if(k==='play')mPlay();
   else if(k==='pause')mPause();
-  else if((k==='songs'||k==='setlist')&&c.setlist){var r=arpaImport(c.setlist,k==='setlist'?'setlist':(c.name||'setlist'));if(k==='setlist'&&!r.hoy&&c.setlist)r.hoy=setHoyFromArpa(arpaSongs(c.setlist),'arpa');if(C.tab==='canciones')drawLib();API.toast(arpaMsg(r))}
+  else if((k==='songs'||k==='setlist')&&c.setlist){clearTimeout(hoyAskT);var r=arpaImport(c.setlist,k==='setlist'?'setlist':(c.name||'setlist'));if(k==='setlist'&&!r.hoy&&c.setlist)r.hoy=setHoyFromArpa(arpaSongs(c.setlist),'arpa');if(C.tab==='canciones')drawLib();drawCards();API.toast(arpaMsg(r))}
 };
 
 /* ---------- Centro: pantallas del elemento elegido ---------- */
@@ -1394,6 +1417,7 @@ function drawCards(soft){
   if(soft&&M.querySelector('.ts-cards')){[].forEach.call(M.querySelectorAll('.ts-cardbtn'),function(b,i){b.classList.toggle('live',i===C.live&&S.show!=='fondo')});var bh=M.querySelector('.ts-bhead');if(bh&&C.item&&C.item.kind==='bible'&&C.passage)bh.parentNode.replaceChild(bibleHead(),bh);drawTransport();return}
   M.innerHTML='';
   var title='',acts=[];
+  var hp=hoyPills();if(hp)M.appendChild(hp);
   if(!C.item){
     M.appendChild(h('div',{class:'ts-welcome'},h('h2',{},'Elige qué vas a proyectar'),h('p',{},'A la izquierda: una canción, un pasaje de la Biblia, la prédica o los anuncios. Aquí aparecen sus pantallas; haz clic en una para mandarla en vivo.'),
       h('ul',{class:'ts-keys'},h('li',{},h('kbd',{},'→'),' o ',h('kbd',{},'Espacio'),' siguiente'),h('li',{},h('kbd',{},'←'),' anterior'),h('li',{},h('kbd',{},'1'),'–',h('kbd',{},'6'),' intensidad'),h('li',{},h('kbd',{},'D'),' descanso'),h('li',{},h('kbd',{},'B'),' negro'),h('li',{},h('kbd',{},'C'),' solo fondo'))));

@@ -17,6 +17,7 @@ Arpa (la compu de Ricardo, conectada a la consola de audio) y Taber Screens (la 
 | `media` | La lista de archivos que tiene Taber: `[{id, url, name, type, size, from}]`. |
 | `sync` | El reloj del video (ver punto 4). |
 | `clients` | `{screens, arpa, consola}`: cuántos aparatos hay conectados. |
+| `pedir-setlist` | En Taber tocaron «Traer de Arpa»: Arpa contesta mandando el setlist con la orden `setlist` (en el cliente: `taber.alPedirSetlist(fn)`). |
 
 ## 2. Órdenes: `POST /api/arpa`
 
@@ -76,4 +77,4 @@ En la consola de Taber, en la pestaña Videos, se elige de dónde sale el sonido
 
 - `GET /letras` (desde cualquier celular en el Wi‑Fi): página con las alabanzas del setlist de hoy, en orden. Se abre cada letra, se descarga una por una (.txt), todas juntas o se guarda en PDF. Se actualiza sola cada 30 s.
 - `GET /api/hoy`: `{at, src, songs:[{title, artist, lyrics}]}`. `src` es `arpa` o `manual`.
-- El setlist llega con la orden `setlist` (o `songs`), o se elige a mano en la consola (Canciones → Setlist de hoy → Cambiar). Se guarda en `biblioteca.json` (`hoy: {at, src, ids}`).
+- El setlist llega con la orden `setlist` (o `songs`), cuando en Taber tocan «Traer de Arpa» (el servidor manda `pedir-setlist` a Arpa con `POST /api/pedir-setlist`; si Arpa no está conectada, se elige el `setlist.json` a mano), o se elige a mano en la consola (Canciones → Setlist de hoy → Cambiar). Se guarda en `biblioteca.json` (`hoy: {at, src, ids}`).

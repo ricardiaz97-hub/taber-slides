@@ -352,3 +352,13 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-hoypick{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto;display:grid;gap:2px}
 .ts-hoypick .u-chk{display:flex;align-items:center;gap:8px;padding:6px 4px}
 .ts-hoyn{flex:none;min-width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ui-acc);color:#fff}
+
+/* Pills del setlist de hoy (arriba de las pantallas) */
+.ts-pills{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:0 0 10px;margin:0 0 6px;border-bottom:1px solid var(--ui-line);scrollbar-width:thin}
+.ts-pills small{flex:none;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ui-faint);margin-right:2px}
+.ts-pill{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ui-line-hi,var(--ui-line));background:var(--ui-panel);color:var(--ui-fg);border-radius:999px;padding:5px 12px 5px 5px;font:600 13px/1.2 var(--ui-body,system-ui),sans-serif;cursor:pointer;white-space:nowrap}
+.ts-pill span{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ui-acc-glow);color:var(--ui-acc)}
+.ts-pill:hover{border-color:var(--ui-acc)}
+.ts-pill[aria-current="true"]{background:var(--ui-acc);border-color:var(--ui-acc);color:#fff}
+.ts-pill[aria-current="true"] span{background:rgba(255,255,255,.22);color:#fff}
+.ts-pill:focus-visible{outline:2px solid var(--ui-acc);outline-offset:2px}

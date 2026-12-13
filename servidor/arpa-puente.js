@@ -6,6 +6,7 @@
    taber.cancion({id:'mi-cancion/', section:'Coro'});        // pasa la letra de esa sección a las pantallas
    taber.siguiente(); taber.descanso(); taber.intensidad(5);
    taber.setlistHoy(setlistJson, ['cancion-1/','cancion-2/']);  // el setlist del día: el equipo lo descarga en /letras
+   taber.alPedirSetlist(function(){ taber.setlistHoy(setlistJson, orden) }); // botón «Traer de Arpa» en Taber
    taber.subir(archivo, 'video.mp4');                        // manda un archivo a Taber
    taber.video('m3', {play:true});                           // proyecta un video; el audio lo pone Arpa
    taber.seguirVideo(elementoVideoOAudio);                   // Arpa reproduce el audio al mismo tiempo que las pantallas
@@ -45,6 +46,7 @@ function TaberPuente(base){
     if(ev==='media'){media=j||[];emit('archivos',media)}
     if(ev==='state')emit('estado',j);
     if(ev==='clients')emit('conexiones',j);
+    if(ev==='pedir-setlist')emit('pedirSetlist',j);
     emit(ev,j);
   }
   /* Escucha lo que pasa en Taber (estado, archivos, reloj del video). Así Arpa aparece como «conectada». */
@@ -52,7 +54,7 @@ function TaberPuente(base){
     medir().catch(function(){});setInterval(function(){medir().catch(function(){})},60000);
     if(!isNode&&root.EventSource){
       es=new root.EventSource(base+'/api/events?role=arpa');
-      ['state','sync','media','clients'].forEach(function(ev){es.addEventListener(ev,function(e){onEvent(ev,e.data)})});
+      ['state','sync','media','clients','pedir-setlist'].forEach(function(ev){es.addEventListener(ev,function(e){onEvent(ev,e.data)})});
       es.onopen=function(){emit('conectado',true)};es.onerror=function(){emit('conectado',false)};
     }else{nodeSSE()}
     return api;
@@ -85,6 +87,8 @@ function TaberPuente(base){
     /* Setlist de hoy: lo que el equipo ve y descarga en http://IP:7777/letras.
        setlist = el setlist.json ({songs:{clave:{id,name,artist,lyrics,markers}}}).
        ordenLista (opcional) = las claves de setlist.songs en el orden en que se van a cantar. */
+    /* Cuando en Taber tocan «Traer de Arpa»: fn() debe mandar el setlist con setlistHoy */
+    alPedirSetlist:function(fn){return api.on('pedirSetlist',fn)},
     setlistHoy:function(setlist,ordenLista){var s=Object.assign({},setlist);if(ordenLista&&ordenLista.length)s.order=ordenLista;return orden({cmd:'setlist',setlist:s})},
     /* Archivos */
     archivos:function(){return fetch(base+'/api/media',{cache:'no-store'}).then(function(r){return r.json()}).then(function(l){media=l;return l})},

@@ -8,7 +8,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=7;
+const TABER_SERVER_V=8;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -326,6 +326,11 @@ const server=http.createServer(async(req,res)=>{
       const n=toRole('operador','arpa',JSON.stringify(list.map(c=>Object.assign({},c,{t:Date.now()}))));
       if(!n)return send(res,409,JSON.stringify({ok:false,error:'La consola de Taber no está abierta'}),'application/json');
       return send(res,200,JSON.stringify({ok:true,consolas:n}),'application/json');
+    }
+    /* La consola le pide a Arpa el setlist de hoy (botón «Traer de Arpa»). Arpa contesta con la orden setlist */
+    if(p==='/api/pedir-setlist'&&req.method==='POST'){
+      const n=toRole('arpa','pedir-setlist',JSON.stringify({t:Date.now()}));
+      return send(res,200,JSON.stringify({ok:true,arpa:n}),'application/json');
     }
     if(p==='/api/sync'&&req.method==='GET')return send(res,200,JSON.stringify(sync||{}),'application/json');
     if(p==='/api/sync'&&req.method==='POST'){
