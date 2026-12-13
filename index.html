@@ -4365,7 +4365,7 @@ var Link={
         var es=new EventSource('/api/events?role=operador');
         es.addEventListener('clients',function(e){try{var j=JSON.parse(e.data);self.screens=j.screens||0;self.arpa=j.arpa||0;self.emit()}catch(x){}});
         /* Puente con Arpa: órdenes, archivos y reloj del video */
-        es.addEventListener('arpa',function(e){try{var l=JSON.parse(e.data);if(self.onArpa)l.forEach(function(c){self.onArpa(c)})}catch(x){if(window.console)console.error('Arpa',x)}});
+        es.addEventListener('arpa',function(e){try{var l=JSON.parse(e.data);if(self.srv&&!libFromServer){arpaQ.push.apply(arpaQ,l);return}if(self.onArpa)l.forEach(function(c){self.onArpa(c)})}catch(x){if(window.console)console.error('Arpa',x)}});
         es.addEventListener('media',function(e){try{self.media=JSON.parse(e.data)||[];if(self.onMedia)self.onMedia(self.media)}catch(x){}});
         es.addEventListener('sync',function(e){try{var sy=JSON.parse(e.data);if(self.onSync)self.onSync(sy)}catch(x){}});
         es.onopen=function(){OUTM.CLOCK.measure()};
@@ -4438,6 +4438,10 @@ var D=(function(){try{var j=JSON.parse(localStorage.getItem(LSK)||'null');if(j&&
 };
 D.set=Object.assign({lines:2,auto:true,bg:'resplandor',level:3,lite:false,restTitle:'*Bienvenidos*',restSub:'Taber Olocuilta',bible:''},D.set||{});
 var saveT=0,libFromServer=false,libWarned=false;
+/* Órdenes de Arpa que llegan mientras la consola todavía carga biblioteca.json: se guardan y se hacen al terminar
+   (si no, la biblioteca del servidor las pisaba y el setlist no quedaba guardado) */
+var arpaQ=[];
+function arpaFlush(){var l=arpaQ.splice(0);if(Link.onArpa)l.forEach(function(c){try{Link.onArpa(c)}catch(e){if(window.console)console.error('Arpa',e)}})}
 function save(){clearTimeout(saveT);saveT=setTimeout(function(){
   var txt=JSON.stringify(D);
   try{localStorage.setItem(LSK,txt)}catch(e){if(!Link.srv)API.toast('No cabe todo en el guardado de este navegador (quizá por las imágenes de la prédica).')}
@@ -4465,7 +4469,9 @@ var IDB=(function(){
 })();
 
 /* ---------- Canciones: secciones y pantallas ---------- */
-var SEC_RE=/^\s*(intro|introducci[oó]n|verso|estrofa|pre[\s-]?coro|precoro|coro|puente|interludio|instrumental|final|outro|tag|vamp|refr[aá]n|coda|solo)\b[^\n]{0,18}?:?\s*$/i;
+/* Un renglón es nombre de sección solo si es la palabra y, cuando mucho, un número o un calificativo corto
+   («Coro 2», «Verso 1b», «Puente x2», «Coro final», «Intro full»). Así «Solo Tú eres fiel» sigue siendo letra. */
+var SEC_RE=/^\s*(intro|introducci[oó]n|verso|estrofa|pre[\s-]?coro|precoro|coro|puente|interludio|instrumental|final|outro|tag|vamp|refr[aá]n|coda|solo)(\s*(\d+[a-d]?|[ivx]+|x\s*\d+|\d+\s*x|\(\s*x?\s*\d+\s*x?\s*\)|final|full|instrumental|[a-d]|#\d+|-\s*\d+))*\s*:?\s*$/i;
 function secLevel(name){
   var n=noAcc(name);
   if(/intro|instrumental|interludio|solo/.test(n))return 2;
@@ -4566,7 +4572,7 @@ function mergeArpa(list){
   var add=0,upd=0;
   list.forEach(function(s){
     var old=D.songs.filter(function(x){return x.arpa&&x.arpa===s.arpa})[0];
-    if(old){if(old.lyrics!==s.lyrics||JSON.stringify(old.levels)!==JSON.stringify(s.levels)){old.title=s.title;old.artist=s.artist;old.lyrics=s.lyrics;old.levels=s.levels;upd++}
+    if(old){if(old.lyrics!==s.lyrics||JSON.stringify(old.levels)!==JSON.stringify(s.levels)||old.title!==s.title||(old.artist||'')!==(s.artist||'')){old.title=s.title;old.artist=s.artist;old.lyrics=s.lyrics;old.levels=s.levels;upd++}
       if(s.lt&&JSON.stringify(old.lt)!==JSON.stringify(s.lt)&&old.lyrics===s.lyrics)old.lt=s.lt}
     else{D.songs.push(s);add++}
   });
@@ -5861,7 +5867,7 @@ function boot(){
   S.theme=API.theme();if(window.RD&&RD.setStyle)RD.setStyle(S.theme);
   Link.init().then(function(srv){
     scheduleDeck(800);
-    if(srv)loadServerLib().then(function(){S.level=D.set.level;S.bg=S.bg&&S.bg.id==='media'?S.bg:{id:D.set.bg};syncServerBibles();syncServerSongs();drawLib();drawBgs();drawCards();push()});
+    if(srv)loadServerLib().then(function(){S.level=D.set.level;S.bg=S.bg&&S.bg.id==='media'?S.bg:{id:D.set.bg};syncServerBibles();syncServerSongs();drawLib();drawBgs();drawCards();push();arpaFlush()});
     S.rest=restState();
     push();
     if(srv)document.body.classList.add('ts-served');
