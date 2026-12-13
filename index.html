@@ -1542,21 +1542,22 @@ body.u50 .ts-tabs .u-tab{font-size:12.5px;letter-spacing:0}
   body.u50 .cv-rsep{width:1px;height:28px;margin:0 6px}
 }
 
-/* ===== Modo oscuro: se invierten el blanco y el azul =====
-   Fondo azul Taber oscuro, paneles un poco más claros, letras blancas y el encabezado en Azul Taber.
+/* ===== Modo oscuro: casi negro y desaturado =====
+   Fondo casi negro (#0E0F11), paneles grafito (#17191C), letras blancas y grises neutros.
+   El Azul Taber #1866B0 queda solo como acento (botones principales, selección, en vivo).
    body.u50d lo pone el botón «Oscuro» del encabezado (se guarda en este navegador). */
 body.u50.u50d{
-  --n-work:#0D3B66;--n-card:#144A7C;--n-soft:#1D5A92;--n-soft2:#164E83;--n-head:#1866B0;--n-blue-t:#A9C6E6;--n-ring:#5B95CF;
-  --n-dot:rgba(169,198,230,.16);--n-in:rgba(169,198,230,.28);--n-in-hi:rgba(169,198,230,.5);--n-ph:#1D5A92;--n-dash:rgba(169,198,230,.35);
-  --ui-bg:#0D3B66;--ui-bg2:#144A7C;--ui-panel:#144A7C;--ui-panel-hi:#1D5A92;
-  --ui-line:rgba(169,198,230,.16);--ui-line-hi:rgba(169,198,230,.32);
-  --ui-fg:#FFFFFF;--ui-muted:#C9D0F2;--ui-faint:#8FAAC6;--ui-danger:#FF6B76;--ui-ok:#5BE3A0;
+  --n-work:#0E0F11;--n-card:#17191C;--n-soft:#23262B;--n-soft2:#1B1D21;--n-head:#17191C;--n-blue-t:#9DBBDA;--n-ring:#5B8FC4;
+  --n-dot:rgba(255,255,255,0.08);--n-in:rgba(255,255,255,0.14);--n-in-hi:rgba(255,255,255,0.25);--n-ph:#23262B;--n-dash:rgba(255,255,255,0.175);
+  --ui-bg:#0E0F11;--ui-bg2:#17191C;--ui-panel:#17191C;--ui-panel-hi:#23262B;
+  --ui-line:rgba(255,255,255,0.08);--ui-line-hi:rgba(255,255,255,0.16);
+  --ui-fg:#FFFFFF;--ui-muted:#C4C7CC;--ui-faint:#8A8F96;--ui-danger:#FF6B76;--ui-ok:#5BE3A0;
   color-scheme:dark}
 body.u50.u50d ::selection{background:#2D6AA6}
-body.u50.u50d .u-top{box-shadow:0 6px 24px rgba(24,102,176,.25)}
+body.u50.u50d .u-top{box-shadow:0 6px 24px rgba(0,0,0,.45)}
 body.u50.u50d .u-top .u-btn.pri{background:#fff;color:var(--n-blue)}
 body.u50.u50d .u-top .u-btn.pri:hover{background:#E6EEF7}
-body.u50.u50d .u-top .ts-seg{background:rgba(13,59,102,.22)}
+body.u50.u50d .u-top .ts-seg{background:rgba(0,0,0,.28)}
 body.u50.u50d .u-top .ts-seg button[aria-selected="true"]{color:var(--n-blue)}
 body.u50.u50d .u-top .u-sel{background:#fff;color:var(--n-navy)}
 body.u50.u50d .u-brand .u-mark{background:#fff}
@@ -1564,21 +1565,21 @@ body.u50.u50d .u-brand .u-mark::after{color:var(--n-blue)}
 body.u50.u50d .u-panel,body.u50.u50d .ts-lib,body.u50.u50d .ts-mid,body.u50.u50d .ts-side,body.u50.u50d.cv .cv-rail,body.u50.u50d.cv .rd-side,body.u50.u50d.cv .cv-pages,body.u50.u50d .th-card{box-shadow:0 0 0 1px var(--ui-line)}
 body.u50.u50d.cv .cv-tb,body.u50.u50d .rd-zoom{box-shadow:0 0 0 1px var(--ui-line),0 4px 14px rgba(0,0,0,.25)}
 body.u50.u50d .u-btn:hover{background:var(--n-soft)}
-body.u50.u50d .u-in,body.u50.u50d .u-sel,body.u50.u50d .u-ta{background:#082A4A}
-body.u50.u50d .u-sel option{background:#144A7C;color:#fff}
+body.u50.u50d .u-in,body.u50.u50d .u-sel,body.u50.u50d .u-ta{background:#0A0B0C}
+body.u50.u50d .u-sel option{background:#17191C;color:#fff}
 body.u50.u50d .u-alert{background:rgba(255,170,60,.12);color:#FFD8A8;box-shadow:inset 0 0 0 1px rgba(255,170,60,.4)}
 body.u50.u50d .u-alert .u-btn{background:transparent;color:#FFD8A8;box-shadow:inset 0 0 0 1px rgba(255,170,60,.5)}
 body.u50.u50d .u-toast{background:#fff;color:var(--n-navy)}
-body.u50.u50d .u-modal{background:rgba(0,4,24,.6)}
+body.u50.u50d .u-modal{background:rgba(0,0,0,.6)}
 body.u50.u50d .u-dlg{box-shadow:0 0 0 1px var(--ui-line),0 24px 70px rgba(0,0,0,.5)}
-body.u50.u50d .u-img .pv.logo{background-color:#0D3B66}
+body.u50.u50d .u-img .pv.logo{background-color:#0E0F11}
 body.u50.u50d kbd{box-shadow:inset 0 0 0 1px var(--ui-line-hi)}
 body.u50.u50d .th-head b{color:#fff}
 body.u50.u50d .th-redes{background:var(--n-blue)}
 body.u50.u50d .th-card:hover{box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 2px var(--n-ring)}
 body.u50.u50d .th-num,body.u50.u50d .th-go{color:var(--n-blue-t)}
 body.u50.u50d .th-redes .th-go,body.u50.u50d .th-redes .th-num{color:#fff}
-body.u50.u50d .ts-cardbtn{background:#0D3B66}
+body.u50.u50d .ts-cardbtn{background:#0E0F11}
 body.u50.u50d .ts-levels button[aria-pressed="true"]{background:var(--n-blue)}
 body.u50.u50d.cv .u-frame,body.u50.u50d .rd-cv{box-shadow:0 0 0 1px var(--ui-line),0 12px 40px rgba(0,0,0,.45)}
 body.u50.u50d .rd-selbar,body.u50.u50d .rd-pick{box-shadow:0 0 0 1px var(--ui-line-hi),0 10px 30px rgba(0,0,0,.5)}
@@ -1655,18 +1656,18 @@ body.u50.u50d .ts-vn{background:rgba(255,255,255,.1);color:#fff}
 body.u50 .ts-cardbtn.ts-vcard{background:#fff;color:var(--ui-fg);box-shadow:inset 0 0 0 1px var(--ui-line)}
 body.u50 .ts-cardbtn.ts-vcard:hover{box-shadow:inset 0 0 0 2px var(--n-ring)}
 body.u50 .ts-cardbtn.ts-vcard.hit{background:var(--n-soft);box-shadow:inset 0 0 0 2px var(--n-ring)}
-body.u50 .ts-cardbtn.ts-vcard.live{background:var(--n-soft);box-shadow:inset 0 0 0 3px var(--n-blue),0 6px 20px rgba(24,102,176,.25)}
+body.u50 .ts-cardbtn.ts-vcard.live{background:var(--n-soft);box-shadow:inset 0 0 0 3px var(--n-blue),0 6px 20px rgba(0,0,0,.45)}
 body.u50 .ts-cardbtn.ts-vcard .ts-vn{color:var(--n-blue);background:var(--n-soft)}
 body.u50 .ts-cardbtn.ts-vcard.hit .ts-vn,body.u50 .ts-cardbtn.ts-vcard.live .ts-vn{background:var(--n-blue);color:#fff}
-body.u50.u50d .ts-cardbtn.ts-vcard{background:#144A7C;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-body.u50.u50d .ts-cardbtn.ts-vcard.hit{background:#1A5690;box-shadow:inset 0 0 0 2px #5B95CF}
+body.u50.u50d .ts-cardbtn.ts-vcard{background:#17191C;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+body.u50.u50d .ts-cardbtn.ts-vcard.hit{background:#1F2A36;box-shadow:inset 0 0 0 2px #5B8FC4}
 body.u50.u50d .ts-cardbtn.ts-vcard.live{background:#1F64A6;box-shadow:inset 0 0 0 3px #fff,0 6px 20px rgba(24,102,176,.4)}
 body.u50.u50d .ts-cardbtn.ts-vcard .ts-vn{background:rgba(255,255,255,.12);color:#fff}
 body.u50.u50d .ts-cardbtn.ts-vcard.hit .ts-vn,body.u50.u50d .ts-cardbtn.ts-vcard.live .ts-vn{background:#fff;color:#1866B0}
 body.u50 .ts-bhead{background:#fff}
-body.u50.u50d .ts-bhead{background:#144A7C}
+body.u50.u50d .ts-bhead{background:#17191C}
 body.u50 .rd-lbox{border-color:var(--n-blue)}
-body.u50 .rd-lgrip{box-shadow:0 0 0 2px var(--n-blue),0 1px 4px rgba(13,59,102,.3)}
+body.u50 .rd-lgrip{box-shadow:0 0 0 2px var(--n-blue),0 1px 4px rgba(0,0,0,.4)}
 body.u50 .rd-cat{background:var(--n-card);color:var(--ui-fg);box-shadow:inset 0 0 0 1px var(--ui-line)}
 body.u50 .rd-cat[aria-selected="true"]{background:var(--n-blue);color:#fff;box-shadow:none}
 
