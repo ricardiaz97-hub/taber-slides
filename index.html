@@ -960,6 +960,17 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-arpabox{display:flex;flex-direction:column;gap:10px}
 .ts-arpacard{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(138,147,168,.12);box-shadow:inset 0 0 0 1px var(--ui-line)}
 .ts-arpacard>i{margin-top:5px;width:12px;height:12px}
+.ts-lead{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;margin:0 0 8px}
+.ts-lead[hidden]{display:none}
+.ts-lead.ok{background:rgba(31,196,110,.12);box-shadow:inset 0 0 0 2px rgba(31,196,110,.55)}
+.ts-lead.warn{background:rgba(242,169,0,.15);box-shadow:inset 0 0 0 2px rgba(242,169,0,.7)}
+.ts-leadtx{display:flex;flex-direction:column;gap:3px}
+.ts-leadtx b{font:700 15px/1.25 var(--ui-body)}
+.ts-leadtx b::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:#1FC46E}
+.ts-lead.warn .ts-leadtx b::before{background:#F2A900}
+.ts-leadtx small{font:500 13px/1.35 var(--ui-body);color:var(--ui-muted)}
+.ts-leadacts{display:flex;gap:6px;align-items:stretch}
+.ts-leadbtn{flex:1;justify-content:center;text-align:center;font-size:15px;font-weight:700;min-height:44px}
 .ts-arpacard.ok{background:rgba(31,196,110,.12);box-shadow:inset 0 0 0 1px rgba(31,196,110,.45)}
 .ts-arpacard.warn{background:rgba(242,169,0,.12);box-shadow:inset 0 0 0 1px rgba(242,169,0,.5)}
 .ts-arpacard div{display:flex;flex-direction:column;gap:3px}
@@ -4822,7 +4833,7 @@ function setMode(m){
   document.body.classList.toggle('ts-mode',on);document.body.classList.toggle('rd-mode',rd);
   document.body.classList.toggle('cv',!on);if(!on&&!rd)setTimeout(function(){window.dispatchEvent(new Event('resize'))},0);
   if(on&&!preview){var pvIn=document.createElement('div');el.pv.appendChild(pvIn);preview=OUTM.Out(pvIn,{preview:true});preview.apply(Object.assign({},S,{rest:restState()}))}
-  if(on){drawLib();drawCards();if(deckDirty||!S.deck)scheduleDeck(0)}
+  if(on){drawLib();drawCards();if(deckDirty||!S.deck)scheduleDeck(0);setTimeout(leadIntro,400)}
 }
 
 function keys(e){
@@ -4830,8 +4841,8 @@ function keys(e){
   var t=e.target,tag=t&&t.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||t&&t.isContentEditable)return;
   if(document.querySelector('.u-modal'))return;
   var k=e.key;
-  if(['ArrowRight','ArrowDown','PageDown',' '].indexOf(k)>=0){e.preventDefault();step(1)}
-  else if(['ArrowLeft','ArrowUp','PageUp'].indexOf(k)>=0){e.preventDefault();step(-1)}
+  if(['ArrowRight','ArrowDown','PageDown',' '].indexOf(k)>=0){e.preventDefault();manualTake();step(1)}
+  else if(['ArrowLeft','ArrowUp','PageUp'].indexOf(k)>=0){e.preventDefault();manualTake();step(-1)}
   else if(k==='b'||k==='B'){setShow('negro')}
   else if(k==='d'||k==='D'){setShow('descanso')}
   else if(k==='c'||k==='C'||k==='Escape'){setShow('fondo')}
@@ -4844,6 +4855,7 @@ function buildSide(){
   el.liveBar=h('div',{class:'ts-livebar'});
   el.conn=h('div',{class:'ts-connbox'});
   el.arpa=h('div',{class:'ts-arpabox'});
+  el.lead=h('div',{class:'ts-lead',hidden:true,role:'status','aria-live':'polite'});
   var big=function(v,lab,key){return h('button',{class:'ts-big','data-v':v,'data-lab':lab,type:'button',onclick:function(e){setShow(v);if(e.currentTarget.blur)e.currentTarget.blur()}},h('b',{},lab),h('small',{},key))};
   el.bigs=h('div',{class:'ts-bigs'},big('descanso','Descanso','D'),big('negro','Negro','B'),big('fondo','Solo fondo','C'));
   el.levels=h('div',{class:'ts-levels',role:'group','aria-label':'Intensidad'},LEVELS.map(function(n,i){return h('button',{type:'button','data-l':i+1,title:n+' (tecla '+(i+1)+')',onclick:function(e){setLevel(i+1);if(e.currentTarget.blur)e.currentTarget.blur()}},h('b',{},String(i+1)),h('small',{},n))}));
@@ -4863,7 +4875,7 @@ function buildSide(){
   var SIDE_TABS=[['letra','Letra'],['fondo','Fondo'],['descanso','Descanso'],['arpa','Arpa'],['pantallas','Pantallas']];
   el.sideTabs=h('div',{class:'ts-stabs',role:'tablist','aria-label':'Ajustes'},SIDE_TABS.map(function(x){
     return h('button',{type:'button',role:'tab','data-k':x[0],onclick:function(){sideTab(x[0])}},x[1])}));
-  el.side.appendChild(h('div',{class:'ts-sec ts-livesec'},h('h2',{class:'u-h'},'En vivo'),el.pv,el.liveBar,el.transport,el.bigs,el.sideTabs));
+  el.side.appendChild(h('div',{class:'ts-sec ts-livesec'},h('h2',{class:'u-h'},'En vivo'),el.lead,el.pv,el.liveBar,el.transport,el.bigs,el.sideTabs));
   el.arpaSec=h('div',{class:'ts-sec ts-arpasec',id:'tsArpa','data-tab':'arpa'},h('h2',{class:'u-h'},'Arpa'),el.arpa);
   el.side.appendChild(el.arpaSec);
   el.side.appendChild(h('div',{class:'ts-sec','data-tab':'letra'},h('h2',{class:'u-h'},'Intensidad'),el.levels,auto));
@@ -4925,18 +4937,19 @@ var arpaLog=null;/* {t, txt, off} última orden que llegó */
 function arpaAgo(t){var s=Math.round((Date.now()-t)/1000);return s<5?'ahora':s<60?'hace '+s+' s':s<3600?'hace '+Math.round(s/60)+' min':'hace más de una hora'}
 function drawArpa(){
   var on=!!(Link.srv&&Link.arpa),off=!!D.set.arpaOff;
+  drawLead();if(on)setTimeout(leadIntro,400);
   if(el.arpaBtn){
     el.arpaBtn.className='u-btn ts-arpachip'+(on?(off?' warn':' ok'):'');
-    el.arpaBtn.title=on?(off?'Arpa está conectada, pero Taber no le hace caso':'Arpa está conectada'):'Arpa no está conectada';
+    el.arpaBtn.title=on?(off?'Arpa está conectada, pero tú pasas la letra: Taber no le hace caso':'Arpa está conectada y pasa la letra sola'):'Arpa no está conectada';
     el.arpaBtn.innerHTML='';
     el.arpaBtn.appendChild(h('i',{'aria-hidden':'true'}));
-    el.arpaBtn.appendChild(document.createTextNode(on?(off?'Arpa en pausa':'Arpa conectada'):'Arpa sin conectar'));
+    el.arpaBtn.appendChild(document.createTextNode(on?(off?'Tú pasas la letra':'Arpa pasa la letra'):'Arpa sin conectar'));
   }
   if(!el.arpa)return;
   var A=el.arpa;A.innerHTML='';
   A.appendChild(h('div',{class:'ts-arpacard'+(on?(off?' warn':' ok'):'')},h('i',{'aria-hidden':'true'}),
-    h('div',{},h('b',{},on?(off?'Conectada, en pausa':'Arpa conectada'):'Arpa no está conectada'),
-      h('small',{},!Link.srv?'Arpa solo se conecta cuando Taber está abierto desde el programa Taber Screens.':on?(off?'Las órdenes de Arpa llegan pero no se usan. Activa la casilla de abajo.':'Arpa puede cambiar letras, secciones, intensidad, Biblia y videos.'):'Abre Arpa en la compu de alabanza y conéctala a esta dirección.'))));
+    h('div',{},h('b',{},on?(off?'Conectada, pero tú pasas la letra':'Arpa conectada: ella pasa la letra'):'Arpa no está conectada'),
+      h('small',{},!Link.srv?'Arpa solo se conecta cuando Taber está abierto desde el programa Taber Screens.':on?(off?'Las órdenes de Arpa llegan pero no se usan. Para que Arpa vuelva a pasar la letra, toca «Volver a seguir a Arpa» arriba, en En vivo.':'Arpa puede cambiar letras, secciones, intensidad, Biblia y videos.'):'Abre Arpa en la compu de alabanza y conéctala a esta dirección.'))));
   if(Link.srv&&!on){var ip=(Link.srv.ips||[])[0];if(ip)A.appendChild(h('div',{class:'ts-url'},h('small',{},'Dirección para Arpa'),h('b',{},'http://'+ip+':'+Link.srv.port)))}
   if(arpaLog)A.appendChild(h('p',{class:'ts-hint ts-arpalast'},(arpaLog.off?'Llegó (sin usar): ':'Última orden: '),h('b',{},arpaLog.txt),' · '+arpaAgo(arpaLog.t)));
   A.appendChild(h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:!off,onchange:function(e){D.set.arpaOff=!e.target.checked;save();drawArpa()}}),'Hacer caso a lo que mande Arpa'));
@@ -4947,6 +4960,55 @@ function drawArpa(){
   A.appendChild(h('div',{class:'ts-row wrap'},
     h('button',{class:'u-btn sm',type:'button',title:'setlist.json de la carpeta Stageline, o canciones-arpa.json',onclick:function(){fin.click()}},'Traer canciones de Arpa'),
     h('button',{class:'u-btn sm',type:'button',onclick:arpaHelp},'¿Cómo conectar Arpa?'),fin));
+}
+/* ---------- ¿Quién pasa la letra? Arpa o el equipo ----------
+   Con Arpa conectada, arriba de la vista en vivo sale un recuadro que lo dice siempre:
+   verde «Arpa está pasando la letra» o amarillo «Tú estás pasando la letra», con un botón grande para cambiar.
+   Si alguien pasa una pantalla de la canción a mano (clic o flechas) mientras Arpa la pasa, Taber toma el control solo,
+   porque si no Arpa le cambiaría la letra a la siguiente orden. Es lo mismo que la casilla «Hacer caso a lo que mande Arpa» (D.set.arpaOff). */
+function arpaLive(){return !!(Link.srv&&Link.arpa)}
+function arpaLeads(){return arpaLive()&&!D.set.arpaOff}
+function setArpaLead(on,auto){
+  D.set.arpaOff=!on;if(!on)arpaStop();save();drawArpa();
+  API.toast(on?'Listo: Arpa vuelve a pasar la letra. Se acomoda cuando Arpa mande la siguiente sección.':
+    auto?'Tomaste el control: ahora tú pasas la letra. Para que Arpa la vuelva a pasar, toca «Volver a seguir a Arpa».':'Listo: ahora tú pasas la letra. Arpa ya no la cambia.');
+}
+/* Pasar a mano una pantalla de la canción mientras Arpa la pasa = tomar el control */
+function manualTake(c){
+  if(!arpaLeads()||!C.item||C.item.kind!=='song')return;
+  if(c&&c.kind!=='letra')return;
+  setArpaLead(false,true);
+}
+function drawLead(){
+  var L=el.lead;if(!L)return;
+  L.innerHTML='';L.hidden=!arpaLive();if(L.hidden)return;
+  var lead=!D.set.arpaOff;
+  L.className='ts-lead '+(lead?'ok':'warn');
+  L.appendChild(h('div',{class:'ts-leadtx'},
+    h('b',{},lead?'Arpa está pasando la letra':'Tú estás pasando la letra'),
+    h('small',{},lead?'Si la letra va con lo que se canta, no toques nada. Si no cuadra, toma el control y pásala tú.':'Arpa ya no cambia nada en las pantallas. Pasa la letra con clic en cada pantalla o con las flechas.')));
+  L.appendChild(h('div',{class:'ts-leadacts'},
+    h('button',{class:'u-btn ts-leadbtn'+(lead?' pri':''),type:'button',onclick:function(e){setArpaLead(!lead);if(e.currentTarget.blur)e.currentTarget.blur()}},lead?'Tomar el control: la paso yo':'Volver a seguir a Arpa'),
+    h('button',{class:'u-btn sm ts-leadhelp',type:'button',title:'Cómo funciona',onclick:leadHelp},'¿Cómo?')));
+}
+function leadHelp(){
+  var close=API.dlg('Las letras y Arpa',h('div',{},
+    h('p',{},'Cuando Arpa está conectada, ella pasa la letra sola, al ritmo de la canción. Tú solo miras que vaya bien.'),
+    h('ol',{class:'ts-steps'},
+      h('li',{},'Mira la vista ',h('b',{},'En vivo'),'. Si la letra va con lo que se está cantando, ',h('b',{},'no toques nada'),'.'),
+      h('li',{},'Si no cuadra (va adelantada, atrasada o en otra parte de la canción), toca ',h('b',{},'Tomar el control: la paso yo'),'. Está arriba de la vista En vivo.'),
+      h('li',{},'Desde ahí tú pasas la letra: haz clic en la pantalla que toca, en el centro, o usa las flechas del teclado.'),
+      h('li',{},'Si pasas una pantalla de la canción a mano mientras Arpa la pasa, Taber toma el control solo y te avisa.'),
+      h('li',{},'Para que Arpa vuelva a pasarla, toca ',h('b',{},'Volver a seguir a Arpa'),'. La letra se acomoda cuando Arpa mande la siguiente sección.')),
+    h('p',{class:'ts-hint'},'Arriba siempre ves quién pasa la letra: verde «Arpa pasa la letra» o amarillo «Tú pasas la letra». Mientras tú tienes el control, Taber no hace caso a nada de lo que mande Arpa (tampoco videos, Biblia ni descanso).')),
+    [h('button',{class:'u-btn pri',type:'button',onclick:function(){close()}},'Entendido')],true);
+}
+/* La primera vez que Arpa se conecta en esta computadora, se explica sola */
+var LEAD_SEEN='taber-arpa-letra-guia';
+function leadIntro(){
+  if(!arpaLive()||!document.body.classList.contains('ts-mode')||document.querySelector('.u-modal'))return;
+  try{if(localStorage.getItem(LEAD_SEEN))return;localStorage.setItem(LEAD_SEEN,'1')}catch(e){return}
+  leadHelp();
 }
 function sideTabK(){try{return localStorage.getItem('taber-side-tab')||'letra'}catch(e){return 'letra'}}
 function sideTab(k){
@@ -4969,7 +5031,8 @@ function arpaHelp(){
       h('li',{},'En esta computadora, abre Taber con ',h('b',{},'ABRIR TABER SCREENS'),' (el programa, no la página de internet).'),
       h('li',{},'Las dos computadoras tienen que estar en la misma red Wi‑Fi.'),
       h('li',{},'En Arpa, en la parte de Taber Screens, pon esta dirección: ',h('b',{},dir),'.'),
-      h('li',{},'Cuando se conecte, arriba sale ',h('b',{},'Arpa conectada'),' en verde.')),
+      h('li',{},'Cuando se conecte, arriba sale ',h('b',{},'Arpa pasa la letra'),' en verde.'),
+      h('li',{},'Si la letra no cuadra, toca ',h('b',{},'Tomar el control: la paso yo'),' (arriba de la vista En vivo) y pásala tú.')),
     h('p',{class:'ts-hint'},'Arpa puede cambiar la canción y la sección, la intensidad, el descanso, la Biblia y los videos. El sonido de los videos sale de Arpa, por la consola de audio.')),
     [h('button',{class:'u-btn pri',type:'button',onclick:function(){close()}},'Entendido')],true);
 }
@@ -5655,9 +5718,9 @@ function arpaDesc(c){
 }
 Link.onArpa=function(c){
   if(!c||!c.cmd)return;
-  arpaLog={t:Date.now(),txt:arpaDesc(c),off:!!D.set.arpaOff};drawArpa();
-  if(D.set.arpaOff)return;
-  var k=c.cmd;
+  var k=c.cmd,data=k==='songs'||k==='setlist';/* la lista de canciones no cambia la pantalla: se acepta aunque tú pases la letra */
+  arpaLog={t:Date.now(),txt:arpaDesc(c),off:!!D.set.arpaOff&&!data};drawArpa();
+  if(D.set.arpaOff&&!data)return;
   if(k==='song'){
     var s=findSong(c);if(!s){API.toast('Arpa pidió «'+(c.title||c.id)+'», pero esa canción no está en Taber. Usa «Traer de Arpa».');return}
     if(C.songId!==s.id||!C.item||C.item.kind!=='song'){C.tab='canciones';selectSong(s.id);arpaSay(s.title)}
@@ -5741,7 +5804,7 @@ function drawCards(soft){
     else if(c.kind==='anuncio'&&c.thumb){body=h('span',{class:'ts-thumb'});body.innerHTML=c.thumb;}
     else if(c.kind==='media')body=mediaThumb(c.m);
     else body=h('span',{class:'tx'},c.label);
-    var cb=h('button',{type:'button',class:'ts-cardbtn'+(c.kind==='anuncio'||c.kind==='media'?' anu':'')+(c.kind==='verso'&&c.n?' ts-vcard':'')+(c.hit?' hit':'')+(i===C.live&&S.show!=='fondo'?' live':''),title:c.label,onclick:function(){goCard(i)}},body);
+    var cb=h('button',{type:'button',class:'ts-cardbtn'+(c.kind==='anuncio'||c.kind==='media'?' anu':'')+(c.kind==='verso'&&c.n?' ts-vcard':'')+(c.hit?' hit':'')+(i===C.live&&S.show!=='fondo'?' live':''),title:c.label,onclick:function(){manualTake(c);goCard(i)}},body);
     if(c.kind==='anuncio')cb.appendChild(h('span',{class:'ts-anum'},String(i+1)));
     grid.appendChild(cb);
   });

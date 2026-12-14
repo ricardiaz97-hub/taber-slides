@@ -328,6 +328,17 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-arpabox{display:flex;flex-direction:column;gap:10px}
 .ts-arpacard{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(138,147,168,.12);box-shadow:inset 0 0 0 1px var(--ui-line)}
 .ts-arpacard>i{margin-top:5px;width:12px;height:12px}
+.ts-lead{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;margin:0 0 8px}
+.ts-lead[hidden]{display:none}
+.ts-lead.ok{background:rgba(31,196,110,.12);box-shadow:inset 0 0 0 2px rgba(31,196,110,.55)}
+.ts-lead.warn{background:rgba(242,169,0,.15);box-shadow:inset 0 0 0 2px rgba(242,169,0,.7)}
+.ts-leadtx{display:flex;flex-direction:column;gap:3px}
+.ts-leadtx b{font:700 15px/1.25 var(--ui-body)}
+.ts-leadtx b::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px;background:#1FC46E}
+.ts-lead.warn .ts-leadtx b::before{background:#F2A900}
+.ts-leadtx small{font:500 13px/1.35 var(--ui-body);color:var(--ui-muted)}
+.ts-leadacts{display:flex;gap:6px;align-items:stretch}
+.ts-leadbtn{flex:1;justify-content:center;text-align:center;font-size:15px;font-weight:700;min-height:44px}
 .ts-arpacard.ok{background:rgba(31,196,110,.12);box-shadow:inset 0 0 0 1px rgba(31,196,110,.45)}
 .ts-arpacard.warn{background:rgba(242,169,0,.12);box-shadow:inset 0 0 0 1px rgba(242,169,0,.5)}
 .ts-arpacard div{display:flex;flex-direction:column;gap:3px}
