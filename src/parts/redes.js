@@ -200,7 +200,7 @@ var RD=(function(){
      Lo que es parte del fondo (luces, franjas, papel) no es capa y no se mueve.
      MV lo prepara render()/renderCar(): get(key) da los ajustes de esa capa, boxes guarda dónde quedó cada una. */
   var MV=null,NAT={},LAYERS=null;
-  var MVNAMES={titulo:'Título',versiculo:'Versículo',fecha:'Fecha',etiqueta:'Etiqueta',frase:'Frase',texto:'Texto',linea:'Texto',bloque:'Bloque',logo:'Logo',simbolo:'Símbolo',firma:'Firma',referencia:'Referencia',dato:'Dato',anio:'Año',adorno:'Adorno',sello:'Sello'};
+  var MVNAMES={titulo:'Título',versiculo:'Versículo',fecha:'Fecha',etiqueta:'Etiqueta',frase:'Frase',texto:'Texto',linea:'Texto',bloque:'Bloque',logo:'Logo',simbolo:'Símbolo',firma:'Firma',referencia:'Referencia',dato:'Dato',anio:'Año',adorno:'Adorno',sello:'Sello',reloj:'Reloj',aviso:'Notificación',edicion:'Edición',datos:'Datos'};
   function mvName(key){return MVNAMES[String(key).replace(/#\d+$/,'')]||'Elemento'}
   function grp(x,k,rect,fn){
     if(!MV||MV.rec||!x||(MV.car&&MV.i<0)){fn();return}
@@ -776,10 +776,82 @@ var RD=(function(){
         else{var hh2=items.filter(Boolean).reduce(function(a2,b2){return a2+b2.h},0),below=P[1]+P[3]+b*4.2+(c.fmt==='historia'?34:22);stackDown(c,items,Math.min(below,uh-c.sf.b-hh2),X,W)}
       }}
   });
+  /* ---------- Tendencias (dic 2026, segunda tanda) ----------
+     Portada de revista: el título como cabecera enorme arriba, la línea de edición y los «titulares» de portada abajo (tendencia editorial / zine).
+     Pantalla de bloqueo: la hora del culto como el reloj del celular y notificaciones de vidrio con el evento, el versículo y un recordatorio
+     (tendencia de posts que imitan la interfaz del teléfono). Colores y letras salen del lenguaje (TH); en Permanecemos el acento es Destello. */
+  function clockParts(){var t=String(S.hora||'').trim(),m=t.match(/^(\d{1,2}(?:[:.]\d{2})?)\s*(.*)$/);return m?{big:m[1].replace('.',':'),rest:up(m[2])}:t?{big:up(t),rest:''}:null}
+  function glassCard(c,R,rad){var x=c.x,s=c.s;x.save();rrect(x,R[0]*s,R[1]*s,R[2]*s,R[3]*s,RD_(rad)*s);x.clip();
+    if(c.photo){try{x.filter='blur('+Math.round(16*s)+'px)'}catch(e){}x.drawImage(c.photo,c.area[0]*s,c.area[1]*s,c.area[2]*s,c.area[3]*s);try{x.filter='none'}catch(e){}}
+    x.fillStyle=rgba(TH.sh,c.photo?.52:.8);x.fillRect(R[0]*s,R[1]*s,R[2]*s,R[3]*s);x.fillStyle='rgba(255,255,255,.08)';x.fillRect(R[0]*s,R[1]*s,R[2]*s,R[3]*s);x.restore();
+    rrect(x,R[0]*s,R[1]*s,R[2]*s,R[3]*s,RD_(rad)*s);x.strokeStyle=TH.strict?TH.line:'rgba(255,255,255,.2)';x.lineWidth=Math.max(1,s);x.stroke()}
+  /* una notificación: o = {app, when, title, body, dot, sym}; W = ancho del cuadro */
+  function notiIt(c,o,W){var x=c.x,s=c.s,wd=wide(c),p=wd?14:c.fmt==='historia'?16:13,mp=c.z.mono,ic=Math.round(mp*2.5),tw=W-2*p,rad=c.fmt==='historia'?22:18;
+    var tp=c.z.verse*(wd?1.12:1.2),bp=c.z.verse*(wd?.95:1);
+    var tb=o.title?linesIt(c,'700 PX '+TH.bodyF,tp,tp*1.18,TH.fg,o.title,tw,'left'):null,bb=o.body?linesIt(c,'400 PX '+TH.bodyF,bp,bp*1.36,TH.fg2,o.body,tw,'left'):null;
+    var h=p+ic+(tb||bb?10:0)+(tb?tb.h:0)+(tb&&bb?6:0)+(bb?bb.h:0)+p;
+    return {k:'aviso',h:h,draw:function(top,X,W2){var R=[X,top,W2,h];glassCard(c,R,rad);
+      var iy=top+p;x.fillStyle=TH.bg;rrect(x,(X+p)*s,iy*s,ic*s,ic*s,RD_(ic*.24)*s);x.fill();
+      if(o.sym)symbol(x,(X+p+ic*.18)*s,(iy+ic*.18)*s,ic*.64*s);else{x.fillStyle=TH.strict?TH.lab:TH.acc;x.fillRect((X+p+ic*.34)*s,(iy+ic*.34)*s,ic*.32*s,ic*.32*s)}
+      var mid=iy+ic/2+mp*.36,ww=o.when?TW(c,TH.monoF,mp*.9,o.when,.14):0;
+      if(o.app)Traw(c,TH.monoF,fitPx(c,TH.monoF,o.app,W2-2*p-ic-ww-34,mp*.95,6,.14),o.app,X+p+ic+10,mid,TH.fg,'left',.14);
+      if(o.when)Traw(c,TH.monoF,mp*.9,o.when,X+W2-p,mid,TH.fg2,'right',.14);
+      if(o.dot){x.fillStyle=TH.strict?TH.lab:TH.acc;x.beginPath();if(TH.strict)x.rect((X+W2-p-ww-16)*s,(mid-mp*.62)*s,7*s,7*s);else x.arc((X+W2-p-ww-12)*s,(mid-mp*.3)*s,3.6*s,0,7);x.fill()}
+      var y=iy+ic+10;if(tb){tb.draw(y,X+p,W2-2*p);y+=tb.h+6}if(bb)bb.draw(y,X+p,W2-2*p)}}}
+  Object.assign(PRESETS,{
+    revista:{name:'Portada de revista',desc:'El título como cabecera enorme y titulares de portada',cat:'tendencia',fields:['title','sub','linea','orador','date','hora','place','verse','ref'],g:{bars:'no',sym:true,logo:true,ref:false,sombra:.85},
+      draw:function(c){var u=c.u,uh=c.uh,x=c.x,s=c.s,W=u-c.sf.l-c.sf.r,wd=wide(c),mp=c.z.mono,em=TH.strict?TH.lab:TH.acc,X=c.sf.l;
+        shadeT(c,uh*(wd?.5:.4),.85*c.sh);shadeB(c,uh*(wd?.6:.5),.92*c.sh);grain(c,.05);
+        var y=logoTop(c,'left',c.sf.t)+(c.fmt==='historia'?14:8);
+        /* cabecera: el título llena el ancho */
+        var mt=fitTitle(c,{maxW:W,cap:c.z.title*(wd?3:3.4),align:'left',lh:.86,emColor:em},uh*(wd?.32:.25));
+        /* línea de edición bajo la cabecera */
+        var dt=up(S.date||'').trim(),sb=up(S.sub||'').trim();
+        var issue=dt||sb?{k:'edicion',h:mp*2.2,draw:function(top,X2,W2){x.fillStyle=TH.fg;x.fillRect(X2*s,top*s,W2*s,Math.max(1,1.2*s));
+          var dw=dt?TW(c,TH.monoF,mp*.95,dt,.14):0;if(sb)Traw(c,TH.monoF,fitPx(c,TH.monoF,sb,W2-dw-20,mp*.95,6,.14),sb,X2,top+mp*1.55,TH.fg,'left',.14);
+          if(dt)Traw(c,TH.monoF,fitPx(c,TH.monoF,dt,W2*.6,mp*.95,6,.14),dt,X2+W2,top+mp*1.55,em,'right',.14)}}:null;
+        var yIss=stackDown(c,[mt,gap(mt?10+mt.lines[mt.lines.length-1].px*.2:0),issue],y,X,W);
+        /* titulares de portada abajo a la izquierda */
+        var cw=wd?W*.46:W*(c.fmt==='historia'?.86:.74),pl=up(S.place||'').trim(),wh=up(whenOf());
+        var or=S.orador&&S.orador.trim()?fitTitle(c,{text:S.orador,maxW:cw,cap:c.z.big*(wd?1.15:1.25),align:'left',lh:.95,up:false},uh*.14):null;
+        var vb=S.verse&&S.verse.trim()?fitLines(c,'500 PX '+TH.bodyF,c.z.verse,1.38,TH.body,S.verse,cw,uh*(c.fmt==='cuadrado'?.1:.15)):null;
+        var info={k:'datos',h:mp*2.4,draw:function(top,X2,W2){x.fillStyle=TH.fg;x.fillRect(X2*s,top*s,W2*s,Math.max(1,1.2*s));
+          var ww=wh?Math.min(TW(c,TH.monoF,mp,wh,.14),W2*.6):0;if(wh)Traw(c,TH.monoF,fitPx(c,TH.monoF,wh,W2*.6,mp,6,.14),wh,X2,top+mp*1.7,TH.fg,'left',.14);
+          if(pl)Traw(c,TH.monoF,fitPx(c,TH.monoF,pl,W2-ww-20,mp*.9,6,.14),pl,X2+W2,top+mp*1.7,TH.fg2,'right',.14)}};
+        var cover=[monoLine(c,up(S.linea),mp,em,'left',cw),gap(8),or,gap(or?14:0),vb,gap(vb?8:0),vb?monoLine(c,S.ref,mp*.9,TH.fg2,'left',cw):null];
+        var bot=bottomOf(c)-info.h-16,hOf=function(L){return L.filter(Boolean).reduce(function(a,q){return a+q.h},0)};
+        if(bot-hOf(cover)<yIss+24)cover=cover.slice(0,4);stack(c,cover,bot,X,cw);stack(c,[info],bottomOf(c),X,W);
+        /* el símbolo como sello de portada, abajo a la derecha */
+        if(c.g.sym){var sz=wd?52:c.fmt==='historia'?58:44,sx=X+W-sz,sy=bot-sz;if(cw<W-sz-16)grp(x,'simbolo',[sx*s,sy*s,sz*s,sz*s],function(){symbol(x,sx*s,sy*s,sz*s)})}
+      }},
+    aviso:{name:'Pantalla de bloqueo',desc:'La hora como reloj del celular y notificaciones del evento',cat:'tendencia',fields:['sub','title','date','hora','place','linea','verse','ref'],g:{bars:'no',sym:true,logo:true,ref:false,sombra:.7},
+      draw:function(c){var u=c.u,uh=c.uh,x=c.x,s=c.s,W=u-c.sf.l-c.sf.r,wd=wide(c),mp=c.z.mono,X=c.sf.l;
+        veil(c,.16*c.sh);shadeT(c,uh*.45,.6*c.sh);shadeB(c,uh*.6,.8*c.sh);
+        if(!c.photo)glow(c,u*.5,uh*.35,Math.max(u,uh)*.6,.45);grain(c,.05);
+        var y0=logoTop(c,'left',c.sf.t);
+        /* reloj */
+        var cp=clockParts(),dt=String(S.date||'').trim(),lw=wd?W*.44:W;
+        var cap=wd?c.z.title*3.4:c.fmt==='historia'?c.z.title*4.3:c.fmt==='post'?c.z.title*3.3:c.z.title*2.6;
+        var clock=cp?(function(){var rw=cp.rest?TW(c,TH.monoF,mp*1.1,cp.rest,.14)+10:0,px=fitPx(c,TH.disp,cp.big,lw-rw-6,cap,20,TH.dispLs);
+          return {k:'reloj',h:px*.74,draw:function(top,X2,W2){var bw=TW(c,TH.disp,px,cp.big,TH.dispLs),al=wd?'left':'center',x0=wd?X2:X2+W2/2-(bw+rw)/2;
+            T(c,TH.disp,px,cp.big,x0,top+px*.74,TH.fg,'left',TH.dispLs);if(cp.rest)T(c,TH.monoF,mp*1.1,cp.rest,x0+bw+10,top+mp*1.2,TH.fg2,'left',.14)}}})():null;
+        var head=[monoLine(c,up(dt),mp*1.05,TH.fg2,wd?'left':'center',lw),gap(dt?10:0),clock];
+        /* notificaciones, por prioridad: se quitan las que no caben */
+        var nw=wd?W*.5:W,wh=[S.date,S.hora].filter(function(t){return t&&String(t).trim()}).join(' · '),pl=String(S.place||'').trim();
+        var list=[notiIt(c,{app:up(S.sub)||'TABER',when:'AHORA',title:plain(S.title),body:[wh,pl].filter(Boolean).join(' · '),dot:true,sym:c.g.sym},nw),
+          S.verse&&S.verse.trim()?notiIt(c,{app:'VERSÍCULO',when:up(S.ref||''),body:S.verse,sym:false},nw):null,
+          S.linea&&S.linea.trim()?notiIt(c,{app:'RECORDATORIO',when:'HOY',title:S.linea,sym:false},nw):null].filter(Boolean);
+        var hh=head.filter(Boolean).reduce(function(a,b){return a+b.h},0),top0=y0+(c.fmt==='historia'?40:wd?0:14),bot=bottomOf(c);
+        var room=wd?bot-top0:bot-(top0+hh)-22,used=[],tot=0;list.forEach(function(n,i){var add=n.h+(used.length?10:0);if(i===0||tot+add<=room){used.push(n);tot+=add}});
+        var items=[];used.forEach(function(n,i){if(i)items.push(gap(10));items.push(n)});
+        if(wd){stackDown(c,head,top0+(bot-top0-hh)/2,X,lw);stackDown(c,items,top0+Math.max(0,(bot-top0-tot)/2),X+W-nw,nw)}
+        else{stackDown(c,head,top0,X,W);stack(c,items,bot,X,W)}
+      }}
+  });
   var PCATS=[['todos','Todos'],['navidad','Navidad y fin de año'],['basicos','Básicos'],['poster','Póster'],['campana','Campaña'],['tendencia','Tendencia']];
   (function(){var m={basicos:'clasico titulo versiculo frase testimonio evento centro limpia marco',poster:'conferencia degradado invitacion collage papel fantasma escalonado',campana:'invitados programa aniversario simbolo',tendencia:'bento boleto'};
     Object.keys(m).forEach(function(k){m[k].split(' ').forEach(function(p){if(PRESETS[p])PRESETS[p].cat=k})})})();
-  var ORDER=['clasico','titulo','versiculo','frase','testimonio','evento','centro','limpia','marco','conferencia','degradado','invitacion','collage','papel','fantasma','escalonado','invitados','programa','aniversario','simbolo','bento','boleto','velas','riso','anonuevo','postal'];
+  var ORDER=['clasico','titulo','versiculo','frase','testimonio','evento','centro','limpia','marco','conferencia','degradado','invitacion','collage','papel','fantasma','escalonado','invitados','programa','aniversario','simbolo','bento','boleto','velas','riso','anonuevo','postal','revista','aviso'];
   /* cada bloque de texto, el logo y el símbolo son capas que se pueden mover */
   (function(){
     function W1(f,k){return function(c){return mvIt(c,k,f.apply(null,arguments))}}
