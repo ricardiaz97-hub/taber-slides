@@ -862,7 +862,7 @@ function hoyAsk(){
   fetch('/api/pedir-setlist',{method:'POST'}).then(function(r){return r.json()}).then(function(j){
     if(!j.arpa){API.toast('Arpa no está conectada: elige el setlist.json.');hoyPickFile();return}
     API.toast('Pidiendo el setlist a Arpa…');clearTimeout(hoyAskT);
-    hoyAskT=setTimeout(function(){API.toast('Arpa no respondió. Puedes elegir el setlist.json a mano.')},8000);
+    hoyAskT=setTimeout(function(){API.toast('Arpa todavía no manda el setlist. Si está mandando un video (como Firme Estaré), tarda unos minutos: espera a que salga en Medios. Si no, elige el setlist.json a mano.')},8000);
   }).catch(function(){hoyPickFile()});
 }
 /* Elegir a mano las canciones de hoy: se marcan en el orden en que se van a cantar */
