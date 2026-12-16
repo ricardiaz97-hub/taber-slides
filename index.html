@@ -4761,7 +4761,11 @@ function songVideoOk(s){
    antes de mandar el setlist y, al tocar la canción, manda {cmd:'media', id:videoId, play, pos, at} en vez de la letra:
    las pantallas pasan ese video a pantalla completa, sin sonido y sin letra. Esos videos no se dejan borrar (ver el servidor). */
 function seqOf(s){return s&&s.videoSecuencia?s:null}
-function seqMedia(s){if(!seqOf(s)||!s.videoId)return null;return mediaAll().filter(function(m){return String(m.id)===String(s.videoId)})[0]||null}
+function seqMedia(s){if(!seqOf(s))return null;var all=mediaAll();
+  var m=s.videoId?all.filter(function(m){return String(m.id)===String(s.videoId)})[0]:null;
+  /* Si el id no está (Arpa mandó uno viejo), sirve el archivo con el mismo nombre que ya está en Medios */
+  if(!m&&s.video)m=all.filter(function(x){return x.name===s.video})[0];
+  return m||null}
 /* Solo se sabe si falta con el programa y ya con la lista de archivos del servidor */
 function seqMissing(s){return !!(seqOf(s)&&Link.srv&&Link.mediaOk&&!seqMedia(s))}
 function seqMsg(s){return 'Falta el video de '+(s.title||'esta canción')+': dale "Traer de Arpa" para que Arpa lo vuelva a mandar'}
