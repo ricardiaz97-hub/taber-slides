@@ -988,7 +988,7 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-hoyh small{color:var(--ui-faint);font-size:12px;white-space:nowrap}
 .ts-hoyl{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:2px}
 .ts-hoyb{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
-.ts-hoyb span{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ui-acc-glow);color:var(--ui-acc)}
+.ts-hoyb>span:first-child{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ui-acc-glow);color:var(--ui-acc)}
 .ts-hoyb b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ts-hoyb:hover,.ts-hoyb[aria-current="true"]{background:var(--ui-acc-glow)}
 .ts-hoyb:focus-visible{outline:2px solid var(--ui-acc)}
@@ -1015,6 +1015,17 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-stabs button:focus-visible{outline:2px solid var(--ui-acc);outline-offset:1px}
 .ts-side [data-tab][hidden]{display:none!important}
 @media (max-width:980px){.ts-livesec{position:static}}
+
+/* Video secuencia de Arpa: etiqueta en la canción, el setlist de hoy y la biblioteca; aviso si falta el archivo */
+.ts-seq{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:100%;font-style:normal;margin-top:3px;padding:4px 9px;border-radius:8px;background:rgba(24,102,176,.14);box-shadow:inset 0 0 0 1px rgba(24,102,176,.55);color:inherit;text-transform:none;letter-spacing:0}
+.ts-seq b{font:700 12px/1.25 var(--ui-body);white-space:nowrap}
+.ts-seq small{font:500 11px/1.25 var(--ui-body);opacity:.75;letter-spacing:0;text-transform:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+.ts-seqwarn{display:block;font-style:normal;margin-top:4px;padding:6px 9px;border-radius:8px;background:#FDECEA;color:#8A1C1C;box-shadow:inset 0 0 0 1px #E8A7A0;font:600 12px/1.3 var(--ui-body);white-space:normal;text-transform:none;letter-spacing:0}
+.ts-hoyt{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
+.ts-hoyt>b{max-width:100%}
+.ts-seqbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 12px}
+.ts-seqbar .ts-seq{margin:0;padding:6px 12px}.ts-seqbar .ts-seq b{font-size:14px}.ts-seqbar .ts-seq small{font-size:12px}
+.ts-seqbar .ts-seqwarn{margin:0;font-size:14px;padding:8px 12px}
 
 /* ===== Menú de inicio ===== */
 .th-home{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 0%,rgba(255,140,40,.10),transparent 60%),rgba(8,6,8,.94);backdrop-filter:blur(8px);overflow:auto}
@@ -4377,7 +4388,7 @@ var Link={
         es.addEventListener('clients',function(e){try{var j=JSON.parse(e.data);self.screens=j.screens||0;self.arpa=j.arpa||0;self.emit()}catch(x){}});
         /* Puente con Arpa: órdenes, archivos y reloj del video */
         es.addEventListener('arpa',function(e){try{var l=JSON.parse(e.data);if(self.srv&&!libFromServer){arpaQ.push.apply(arpaQ,l);return}if(self.onArpa)l.forEach(function(c){self.onArpa(c)})}catch(x){if(window.console)console.error('Arpa',x)}});
-        es.addEventListener('media',function(e){try{self.media=JSON.parse(e.data)||[];if(self.onMedia)self.onMedia(self.media)}catch(x){}});
+        es.addEventListener('media',function(e){try{self.media=JSON.parse(e.data)||[];self.mediaOk=true;if(self.onMedia)self.onMedia(self.media)}catch(x){}});
         es.addEventListener('sync',function(e){try{var sy=JSON.parse(e.data);if(self.onSync)self.onSync(sy)}catch(x){}});
         es.onopen=function(){OUTM.CLOCK.measure()};
         es.addEventListener('state',function(e){try{var st=JSON.parse(e.data);if(st&&st.src&&st.src!==MY&&self.onRemote)self.onRemote(st)}catch(x){}});
@@ -4533,7 +4544,8 @@ function arpaSongs(json){
   Object.keys(src).forEach(function(rel){
     var a=src[rel];if(!a)return;
     var lines=(a.lyrics||[]).filter(function(l){return l&&String(l.text||'').trim()});
-    if(!lines.length)return;
+    /* Una canción con video secuencia se guarda aunque Arpa no traiga su letra */
+    if(!lines.length&&!(a.videoSecuencia&&(a.videoId!=null||a.video)))return;
     var ms=(a.markers||[]).slice().sort(function(x,y){return x.t-y.t});
     var blocks=[],cur=null;
     lines.forEach(function(l){
@@ -4547,7 +4559,12 @@ function arpaSongs(json){
     var levels={},txt=blocks.map(function(b,i){levels[i]=b.lv;return '['+b.name+']\n'+b.lines.join('\n')}).join('\n\n');
     /* lt: el segundo de cada línea en Arpa, en el mismo orden que la letra. Sirve para pasar las pantallas a tiempo */
     var lt=[];blocks.forEach(function(b){lt=lt.concat(b.ts)});
-    out.push({id:uid(),arpa:a.id||rel,title:a.name||rel.replace(/\/$/,''),artist:a.artist||'',lyrics:txt,levels:levels,lt:lt.some(function(x){return x!=null})?lt:null});
+    var o={id:uid(),arpa:a.id||rel,title:a.name||rel.replace(/\/$/,''),artist:a.artist||'',lyrics:txt,levels:levels,lt:lt.some(function(x){return x!=null})?lt:null};
+    /* Video secuencia: Arpa la manda con la canción, igual que la letra. Si no trae el campo (archivos viejos), no se toca lo guardado */
+    if(a.videoSecuencia){o.videoSecuencia=true;o.video=String(a.video||'');o.videoId=a.videoId!=null?String(a.videoId):''}
+    else if(Object.prototype.hasOwnProperty.call(a,'videoSecuencia'))o.videoSecuencia=false;
+    if(!lines.length)o.noLyr=true;
+    out.push(o);
   });
   /* El orden del setlist, antes de ordenar por nombre: una lista de Arpa si la trae, si no el orden del archivo */
   var keys=Object.keys(src),ord=null;
@@ -4579,13 +4596,25 @@ function arpaImport(json,fname){
   return {add:r.add,upd:r.upd,hoy:n};
 }
 function arpaMsg(r){return 'De Arpa: '+r.add+' nuevas, '+r.upd+' actualizadas'+(r.hoy?' · setlist de hoy: '+r.hoy:'')}
+/* Copia la video secuencia de Arpa a la canción guardada. Devuelve true si cambió */
+function seqCopy(old,s){
+  if(!Object.prototype.hasOwnProperty.call(s,'videoSecuencia'))return false;
+  var a=[!!old.videoSecuencia,old.video||'',old.videoId||''].join('|'),b=[!!s.videoSecuencia,s.video||'',s.videoId||''].join('|');
+  if(a===b)return false;
+  if(s.videoSecuencia){old.videoSecuencia=true;old.video=s.video;old.videoId=s.videoId}
+  else{delete old.videoSecuencia;delete old.video;delete old.videoId}
+  return true;
+}
 function mergeArpa(list){
   var add=0,upd=0;
   list.forEach(function(s){
     var old=D.songs.filter(function(x){return x.arpa&&x.arpa===s.arpa})[0];
-    if(old){if(old.lyrics!==s.lyrics||JSON.stringify(old.levels)!==JSON.stringify(s.levels)||old.title!==s.title||(old.artist||'')!==(s.artist||'')){old.title=s.title;old.artist=s.artist;old.lyrics=s.lyrics;old.levels=s.levels;upd++}
+    var noLyr=s.noLyr;delete s.noLyr;
+    if(old&&seqCopy(old,s)&&(noLyr||old.lyrics===s.lyrics&&JSON.stringify(old.levels)===JSON.stringify(s.levels)&&old.title===s.title&&(old.artist||'')===(s.artist||'')))upd++;
+    if(old&&noLyr){/* Sin letra de Arpa: se queda la que ya había */}
+    else if(old){if(old.lyrics!==s.lyrics||JSON.stringify(old.levels)!==JSON.stringify(s.levels)||old.title!==s.title||(old.artist||'')!==(s.artist||'')){old.title=s.title;old.artist=s.artist;old.lyrics=s.lyrics;old.levels=s.levels;upd++}
       if(s.lt&&JSON.stringify(old.lt)!==JSON.stringify(s.lt)&&old.lyrics===s.lyrics)old.lt=s.lt}
-    else{D.songs.push(s);add++}
+    else{if(s.videoSecuencia===false)delete s.videoSecuencia;D.songs.push(s);add++}
   });
   /* El ejemplo se quita cuando ya hay canciones de verdad */
   if(add)D.songs=D.songs.filter(function(x){return x.title!=='Ejemplo: cómo escribir una canción'});
@@ -4710,6 +4739,7 @@ function push(){
   var o=JSON.parse(JSON.stringify(S)),sb=songBg(liveSong);
   if(sb)o.bg=sb;
   var pre=songBg(C.item&&C.item.kind==='song'?C.item.song.id:null);if(pre&&pre.kind==='video')o.pre=pre.src;
+  else{var sq=C.item&&C.item.kind==='song'?seqMedia(C.item.song):null;if(sq&&mKind(sq)==='video')o.pre=sq.url}
   Link.send(o);
   if(preview)preview.apply(o);
   drawLiveBar();drawCards(true);followAudio();drawTransport();
@@ -4726,6 +4756,19 @@ function songVideoOk(s){
   if(Link.srv)return Link.media.some(function(m){return m.url===s.bg.url});
   return localMedia.some(function(m){return m.url===s.bg.url});
 }
+/* ===== Video secuencia de Arpa =====
+   Algunas canciones de Arpa traen su video secuencia (videoSecuencia, video, videoId). Arpa sube el archivo a /api/media
+   antes de mandar el setlist y, al tocar la canción, manda {cmd:'media', id:videoId, play, pos, at} en vez de la letra:
+   las pantallas pasan ese video a pantalla completa, sin sonido y sin letra. Esos videos no se dejan borrar (ver el servidor). */
+function seqOf(s){return s&&s.videoSecuencia?s:null}
+function seqMedia(s){if(!seqOf(s)||!s.videoId)return null;return mediaAll().filter(function(m){return String(m.id)===String(s.videoId)})[0]||null}
+/* Solo se sabe si falta con el programa y ya con la lista de archivos del servidor */
+function seqMissing(s){return !!(seqOf(s)&&Link.srv&&Link.mediaOk&&!seqMedia(s))}
+function seqMsg(s){return 'Falta el video de '+(s.title||'esta canción')+': dale "Traer de Arpa" para que Arpa lo vuelva a mandar'}
+function seqBySong(id){return id!=null&&id!==''?D.songs.filter(function(s){return seqOf(s)&&String(s.videoId)===String(id)})[0]||null:null}
+function seqTag(s){if(!seqOf(s))return null;return h('i',{class:'ts-seq',title:'Cuando Arpa toque esta canción, las pantallas pasan este video en vez de la letra'},h('b',{},'🎬 Lleva video secuencia'),s.video?h('small',{},s.video):null)}
+function seqWarn(s){return seqMissing(s)?h('i',{class:'ts-seqwarn',role:'alert'},seqMsg(s)):null}
+function seqWarnAll(list){var f=(list||D.songs).filter(seqMissing);if(f.length)API.toast(seqMsg(f[0])+(f.length>1?' (y '+(f.length-1)+' más)':''));return f.length}
 function songBg(id){
   if(D.set.songBg===false)return null;
   var s=songById(id);if(!songVideoOk(s))return null;
@@ -5060,7 +5103,7 @@ function libSongs(b){
   function list(){
     ul.innerHTML='';var f=noAcc(C.q||'');
     D.songs.filter(function(s){return !f||noAcc(s.title+' '+s.lyrics).indexOf(f)>=0}).forEach(function(s){
-      ul.appendChild(h('li',{},h('button',{type:'button',class:'ts-li','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('b',{},s.title||'Sin título'),h('small',{},(s.artist?s.artist+' · ':'')+parseSong(s).length+' pantallas'+(songVideoOk(s)?' · con video':'')))));
+      ul.appendChild(h('li',{},h('button',{type:'button',class:'ts-li','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('b',{},s.title||'Sin título'),h('small',{},(s.artist?s.artist+' · ':'')+parseSong(s).length+' pantallas'+(songVideoOk(s)?' · con video':'')),seqTag(s),seqWarn(s))));
     });
     if(!ul.children.length)ul.appendChild(h('li',{class:'ts-empty'},'No hay canciones con ese nombre.'));
   }
@@ -5084,7 +5127,7 @@ function hoyBox(){
     list.length?h('small',{},(D.hoy.src==='arpa'?'De Arpa':'Elegido aquí')+' · '+hoyWhen(D.hoy.at)):null));
   if(list.length){
     box.appendChild(h('ol',{class:'ts-hoyl'},list.map(function(s,i){
-      return h('li',{},h('button',{type:'button',class:'ts-hoyb','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('span',{},String(i+1)),h('b',{},s.title||'Sin título')))})));
+      return h('li',{},h('button',{type:'button',class:'ts-hoyb','aria-current':C.songId===s.id?'true':'false',onclick:function(){selectSong(s.id)}},h('span',{},String(i+1)),h('span',{class:'ts-hoyt'},h('b',{},s.title||'Sin título'),seqTag(s),seqWarn(s))))})));
   }else box.appendChild(h('p',{class:'ts-hint'},'Cuando Arpa mande el setlist, las alabanzas salen aquí. También puedes elegirlas tú.'));
   box.appendChild(h('div',{class:'ts-row wrap'},
     list.length?h('button',{class:'u-btn pri sm',type:'button',onclick:hoyTeam},'Letras para el equipo'):null,
@@ -5097,7 +5140,7 @@ function hoyPills(){
   var list=hoySongs();if(!list.length)return null;
   var cur=C.item&&C.item.kind==='song'?C.songId:null;
   return h('nav',{class:'ts-pills','aria-label':'Setlist de hoy'},h('small',{},'Hoy'),list.map(function(s,i){
-    return h('button',{type:'button',class:'ts-pill','aria-current':cur===s.id?'true':'false',onclick:function(){C.tab='canciones';selectSong(s.id)}},h('span',{},String(i+1)),s.title||'Sin título')}));
+    return h('button',{type:'button',class:'ts-pill','aria-current':cur===s.id?'true':'false',onclick:function(){C.tab='canciones';selectSong(s.id)}},h('span',{},String(i+1)),(seqOf(s)?'🎬 ':'')+(s.title||'Sin título'))}));
 }
 /* «Traer de Arpa»: le pide el setlist a Arpa (servidor → evento pedir-setlist). Sin Arpa conectada, se elige el archivo */
 var hoyAskT=0,hoyFile=null;
@@ -5193,7 +5236,8 @@ function startLetras(){
     songs.forEach(function(s,i){
       var bl=blocks(s.lyrics);
       main.appendChild(h('details',{class:'tl-song'},
-        h('summary',{},h('span',{class:'tl-n'},String(i+1)),h('span',{class:'tl-t'},h('b',{},s.title||'Sin título'),s.artist?h('small',{},s.artist):null),h('span',{class:'tl-chev','aria-hidden':'true'})),
+        h('summary',{},h('span',{class:'tl-n'},String(i+1)),h('span',{class:'tl-t'},h('b',{},s.title||'Sin título'),s.artist?h('small',{},s.artist):null,
+          s.videoSecuencia?h('span',{class:'tl-seq'},h('b',{},'🎬 Lleva video secuencia'),s.video?h('small',{},s.video):null):null),h('span',{class:'tl-chev','aria-hidden':'true'})),
         h('div',{class:'tl-body'},
           bl.map(function(b){return h('div',{class:'tl-sec'},b.name?h('h3',{},b.name):null,h('p',{},b.lines.map(function(l,j){return [j?h('br'):null,l]})))}),
           h('button',{type:'button',class:'tl-btn sm',onclick:function(){dl(s.title,txt(s))}},'Descargar esta letra'))));
@@ -5229,6 +5273,8 @@ body.tl-page{margin:0!important;padding:0!important;min-height:100vh;overflow:au
 .tl-song[open] .tl-chev{transform:rotate(-135deg);margin-top:4px}\
 .tl-body{padding:0 16px 16px 58px}\
 .tl-sec{margin:0 0 14px}.tl-sec h3{margin:0 0 2px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1866B0}.tl-sec p{margin:0;font-size:16px}\
+.tl-seq{display:inline-flex;flex-direction:column;margin-top:5px;padding:4px 9px;border-radius:8px;background:#E6EEF7;box-shadow:inset 0 0 0 1px #1866B0;color:#0D3B66;max-width:100%}\
+.tl-t .tl-seq b{font-size:13px;font-weight:700;display:block}.tl-t .tl-seq small{font-size:12px;color:#444A55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\
 .tl-empty{background:#fff;border-radius:16px;padding:18px;color:#444A55}\
 .tl-foot{text-align:center;color:#707580;font-size:13px;margin-top:18px}\
 @media print{body.tl-page{background:#fff}.tl-acts,.tl-foot,.tl-btn,.tl-chev{display:none!important}.tl-head{background:none;color:#0D3B66;padding:0 0 8px;margin:0 0 8px}.tl-mark{background:#1866B0;color:#fff}.tl-song{box-shadow:none;border-top:1px solid #DDDDDD;border-radius:0;break-inside:avoid}.tl-body{padding-left:16px}}';
@@ -5611,10 +5657,10 @@ function libMedia(b){
   if(!Link.srv)b.appendChild(h('p',{class:'ts-hint'},'Sin el programa Taber Screens los archivos solo duran mientras esté abierta esta página, y no llegan a Arpa.'));
 }
 /* Pasa una imagen o video a las pantallas. play: empezar a reproducir ya */
-function showMedia(m,play,pos,at){
+function showMedia(m,play,pos,at,seq){
   var kind=mKind(m);
-  MS={id:m.id,playing:!!play&&kind==='video',pos:+pos||0,at:at||OUTM.CLOCK.now(),loop:false};
-  S.media={id:m.id,src:m.url,kind:kind,name:m.name,sync:MS};
+  MS={id:m.id,playing:!!play&&kind==='video',pos:+pos||0,at:+at||OUTM.CLOCK.now(),loop:false};
+  S.media={id:m.id,src:m.url,kind:kind,name:m.name,sync:MS};if(seq)S.media.seq=seq.title||true;
   if(isContent(S.show)&&S.show!=='media')prevContent=S.show;
   S.show='media';prevContent='media';
   if(C.item&&C.item.kind==='media')C.cards.forEach(function(c,i){if(c.m.id===m.id)C.live=i});
@@ -5655,11 +5701,12 @@ function followAudio(){
     audioEl=h('video',{preload:'auto','data-src':want,src:want,hidden:true});document.body.appendChild(audioEl);
     audioEl.addEventListener('loadedmetadata',drawTransport);
   }
-  audioEl.muted=(D.set.maudio||'arpa')!=='aqui'||S.show!=='media';
+  /* La video secuencia nunca suena aquí: su audio es la pista que toca Arpa */
+  audioEl.muted=(D.set.maudio||'arpa')!=='aqui'||S.show!=='media'||!!S.media.seq;
   OUTM.follow(audioEl,MS);
 }
 setInterval(function(){if(audioEl&&MS)followAudio()},250);
-Link.onMedia=function(){if(liveSong||C.item&&C.item.kind==='song')push();if(C.tab==='media'&&document.body.classList.contains('ts-mode'))drawLib();if(C.item&&C.item.kind==='media')openMedia()};
+Link.onMedia=function(){if(liveSong||C.item&&C.item.kind==='song')push();if((C.tab==='media'||C.tab==='canciones')&&document.body.classList.contains('ts-mode'))drawLib();if(C.item&&C.item.kind==='media')openMedia();else if(C.item&&C.item.kind==='song'&&seqOf(C.item.song))drawCards()};
 /* Arpa también puede dar play o pausa: llega por el mismo reloj */
 Link.onSync=function(sy){if(!sy||!S.media||sy.id!==S.media.id)return;MS=sy;S.media.sync=sy;if(preview)preview.sync(sy);followAudio();drawTransport()};
 
@@ -5748,7 +5795,9 @@ Link.onArpa=function(c){
   else if(k==='prev'){arpaStop();step(-1)}
   else if(k==='card'){arpaStop();goCard(+c.i||0)}
   else if(k==='level'){var l=+c.v||+c.level;if(l>=1&&l<=6)setLevel(l)}
-  else if(k==='show'){var v=c.v||c.show;if(['descanso','negro','fondo','texto','anuncios','media'].indexOf(v)<0)return;if(S.show!==v){if(v==='texto'&&!S.text||v==='media'&&!S.media)return;if(isContent(S.show))prevContent=S.show;S.show=v;if(v==='texto')S.textRev++;push()}}
+  else if(k==='show'){var v=c.v||c.show;if(['descanso','negro','fondo','texto','anuncios','media'].indexOf(v)<0)return;
+    /* Al salir de una video secuencia, el video se detiene (aunque Arpa no haya mandado pause antes) */
+    if(v!=='media'&&S.media&&S.media.seq&&MS&&MS.playing)mPause();if(S.show!==v){if(v==='texto'&&!S.text||v==='media'&&!S.media)return;if(isContent(S.show))prevContent=S.show;S.show=v;if(v==='texto')S.textRev++;push()}}
   else if(k==='text'){/* Letra suelta, para cuando la canción no está en Taber */
     var lines=Array.isArray(c.lines)?c.lines:String(c.text||'').split('\n');
     if(S.show==='texto'&&S.text&&sameLines(S.text.lines,lines)){if(c.level>=1&&c.level<=6&&S.level!==+c.level){S.level=+c.level;push()}return}
@@ -5758,12 +5807,25 @@ Link.onArpa=function(c){
   else if(k==='bible'){if(c.ref){C.tab='biblia';C.ref=c.ref;findPassage(c.ref);if(c.live!==false)setTimeout(function(){if(C.item&&C.item.kind==='bible')goCard(C.passage?C.passage.h0:0)},300)}}
   else if(k==='media'){
     var all=mediaAll(),m=all.filter(function(x){return c.id&&x.id===c.id||c.url&&x.url===c.url})[0]||all.filter(function(x){return c.name&&x.name===c.name})[0];
-    if(!m){API.toast('Arpa pidió un archivo que no está en Taber.');return}
-    showMedia(m,c.play,c.pos,c.at);arpaSay(m.name);
+    var sq=seqBySong(c.id);
+    if(!m){API.toast(sq?seqMsg(sq):'Arpa pidió un archivo que no está en Taber.');if(sq&&C.item&&C.item.kind==='song')drawCards();return}
+    if(sq){
+      /* Video secuencia: sale en vez de la letra. Se deja de seguir la letra y la canción queda elegida en la consola */
+      arpaStop();
+      if(C.songId!==sq.id||!C.item||C.item.kind!=='song'){C.tab='canciones';selectSong(sq.id)}
+      /* Arpa puede repetir la misma orden: si el video ya va en ese punto, no se toca nada. Si cambió pos (saltó de sección), brinca */
+      if(S.show==='media'&&S.media&&S.media.id===m.id&&MS&&!!MS.playing===!!c.play){
+        var want=OUTM.syncTarget({pos:+c.pos||0,at:+c.at||OUTM.CLOCK.now(),playing:!!c.play});
+        if(Math.abs(want-curPos())<0.4)return;
+      }
+    }
+    showMedia(m,c.play,c.pos,c.at,sq);arpaSay(sq?sq.title+' · video secuencia':m.name);
   }
   else if(k==='play')mPlay();
   else if(k==='pause')mPause();
-  else if((k==='songs'||k==='setlist')&&c.setlist){clearTimeout(hoyAskT);var r=arpaImport(c.setlist,k==='setlist'?'setlist':(c.name||'setlist'));if(k==='setlist'&&!r.hoy&&c.setlist)r.hoy=setHoyFromArpa(arpaSongs(c.setlist),'arpa');if(C.tab==='canciones')drawLib();drawCards();API.toast(arpaMsg(r))}
+  else if((k==='songs'||k==='setlist')&&c.setlist){clearTimeout(hoyAskT);var r=arpaImport(c.setlist,k==='setlist'?'setlist':(c.name||'setlist'));if(k==='setlist'&&!r.hoy&&c.setlist)r.hoy=setHoyFromArpa(arpaSongs(c.setlist),'arpa');if(C.tab==='canciones')drawLib();drawCards();API.toast(arpaMsg(r));
+    /* Si una canción trae video secuencia pero el archivo no está en Taber, se avisa */
+    setTimeout(function(){seqWarnAll(k==='setlist'||r.hoy?hoySongs():null)},1600)}
 };
 
 /* ---------- Centro: pantallas del elemento elegido ---------- */
@@ -5787,6 +5849,8 @@ function drawCards(soft){
   else if(C.item.kind==='deck')title='Anuncios';
   else if(C.item.kind==='media')title='Imágenes y videos';
   if(title!==null)M.appendChild(h('div',{class:'ts-midhd'},h('h2',{},title),acts));
+  if(C.item.kind==='song'&&seqOf(C.item.song))M.appendChild(h('div',{class:'ts-seqbar'},seqTag(C.item.song),seqWarn(C.item.song),
+    seqMissing(C.item.song)?null:h('small',{class:'ts-hint'},'Cuando Arpa toque esta canción, las pantallas pasan el video en vez de la letra.')));
   var grid=h('div',{class:'ts-cards'});
   var lastSec=-1;
   C.cards.forEach(function(c,i){

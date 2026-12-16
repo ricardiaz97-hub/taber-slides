@@ -41,6 +41,15 @@ Se manda un JSON (o una lista de ellos). La respuesta es `{"ok":true}`, o `409` 
 
 **Letra a tiempo sin hacer nada más:** las canciones que vienen de Arpa guardan el segundo de cada línea (`lt`). Con solo avisar la sección (`section`), Taber pasa sola las pantallas de esa sección a su tiempo, como en Arpa (0,35 s antes de que se cante). Si Arpa repite la misma orden de sección, no se reinicia. Se detiene si alguien toca otra pantalla o si Arpa manda `next`, `prev` o `card`. El campo `t` no se usa para esto: el servidor lo ocupa para la hora de la orden.
 
+### Video secuencia por canción
+
+En `songs` y `setlist`, una canción puede traer `videoSecuencia: true, video: "<nombre del archivo>", videoId: "<id en /api/media>"`. Arpa sube el video **antes** de mandar el setlist. Taber lo guarda con la canción (si una canción llega sin el campo `videoSecuencia`, se queda lo que ya tenía; con `videoSecuencia: false` se quita) y muestra «🎬 Lleva video secuencia» en la consola, el setlist de hoy y `/letras` (`/api/hoy` trae también `videoSecuencia`, `video`, `videoId` y `videoFalta`).
+
+- Al tocar la canción, Arpa manda `{"cmd":"media","id":videoId,"play":true,"pos":…,"at":…}` en vez de la letra: las pantallas pasan el video a pantalla completa, sin sonido y sin letra, al segundo `pos`. Otro `media` con otra `pos` hace brincar el video; si repite el mismo punto, no se toca.
+- `{"cmd":"pause"}` y luego `{"cmd":"show","v":"fondo"}` detienen el video y vuelven al fondo.
+- Si el archivo de `videoId` ya no está, la consola dice «Falta el video de <canción>: dale "Traer de Arpa"…».
+- `DELETE /api/media/<id>` contesta `409` (`{ok:false,error,songs}`) si alguna canción lo usa como video secuencia.
+
 ## 3. Archivos
 
 - **Mandar a Taber**: `POST /api/media?from=arpa&name=video.mp4`, con el archivo como cuerpo y su `Content-Type`. Responde `{id, url, name, kind}`. Se guarda en la carpeta `multimedia` junto al programa, así no se pierde al cerrar.

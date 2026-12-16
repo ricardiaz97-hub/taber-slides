@@ -8,7 +8,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=8;
+const TABER_SERVER_V=9;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -278,7 +278,10 @@ const server=http.createServer(async(req,res)=>{
       let lib=null;try{lib=JSON.parse(fs.readFileSync(LIB,'utf8'))}catch(e){}
       const hoy=lib&&lib.hoy&&Array.isArray(lib.hoy.ids)?lib.hoy:null,songs=lib&&Array.isArray(lib.songs)?lib.songs:[];
       const out=[];
-      if(hoy)hoy.ids.forEach(function(id){const s=songs.filter(function(x){return x&&x.id===id})[0];if(s)out.push({title:s.title||'',artist:s.artist||'',lyrics:s.lyrics||''})});
+      if(hoy)hoy.ids.forEach(function(id){const s=songs.filter(function(x){return x&&x.id===id})[0];if(!s)return;const o={title:s.title||'',artist:s.artist||'',lyrics:s.lyrics||''};
+        /* Video secuencia de Arpa: la página /letras la muestra con una etiqueta */
+        if(s.videoSecuencia){o.videoSecuencia=true;o.video=s.video||'';o.videoId=s.videoId||'';o.videoFalta=!media.has(String(s.videoId||''))}
+        out.push(o)});
       return send(res,200,JSON.stringify({at:hoy&&hoy.at||0,src:hoy&&hoy.src||'',name:hoy&&hoy.name||'',songs:out}),'application/json; charset=utf-8');
     }
     if(p==='/api/biblioteca'&&req.method==='GET'){
@@ -352,6 +355,12 @@ const server=http.createServer(async(req,res)=>{
       return send(res,200,JSON.stringify({id,url:'/media/'+id,name,kind:mediaKind(type,name)}),'application/json');
     }
     const md=/^\/api\/media\/(m\d+)$/.exec(p);
+    /* Un video que alguna canción usa como video secuencia no se borra */
+    if(md&&req.method==='DELETE'){
+      let lib=null;try{lib=JSON.parse(fs.readFileSync(LIB,'utf8'))}catch(e){}
+      const uses=(lib&&Array.isArray(lib.songs)?lib.songs:[]).filter(function(x){return x&&x.videoSecuencia&&String(x.videoId||'')===md[1]});
+      if(uses.length)return send(res,409,JSON.stringify({ok:false,error:'Es la video secuencia de «'+(uses[0].title||'una canción')+'»: no se borra.',songs:uses.map(function(x){return x.title||''})}),'application/json; charset=utf-8');
+    }
     if(md&&req.method==='DELETE'){const m=media.get(md[1]);if(m){media.delete(md[1]);try{fs.unlinkSync(m.file)}catch(e){}}const ml=JSON.stringify(mediaList());toRole('operador','media',ml);toRole('arpa','media',ml);return send(res,200,'{"ok":true}','application/json')}
     const mm=/^\/media\/(m\d+)$/.exec(p);
     if(mm&&media.has(mm[1])){

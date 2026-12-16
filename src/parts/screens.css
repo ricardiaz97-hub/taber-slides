@@ -356,7 +356,7 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-hoyh small{color:var(--ui-faint);font-size:12px;white-space:nowrap}
 .ts-hoyl{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:2px}
 .ts-hoyb{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
-.ts-hoyb span{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ui-acc-glow);color:var(--ui-acc)}
+.ts-hoyb>span:first-child{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--ui-acc-glow);color:var(--ui-acc)}
 .ts-hoyb b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ts-hoyb:hover,.ts-hoyb[aria-current="true"]{background:var(--ui-acc-glow)}
 .ts-hoyb:focus-visible{outline:2px solid var(--ui-acc)}
@@ -383,3 +383,14 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-stabs button:focus-visible{outline:2px solid var(--ui-acc);outline-offset:1px}
 .ts-side [data-tab][hidden]{display:none!important}
 @media (max-width:980px){.ts-livesec{position:static}}
+
+/* Video secuencia de Arpa: etiqueta en la canción, el setlist de hoy y la biblioteca; aviso si falta el archivo */
+.ts-seq{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;max-width:100%;font-style:normal;margin-top:3px;padding:4px 9px;border-radius:8px;background:rgba(24,102,176,.14);box-shadow:inset 0 0 0 1px rgba(24,102,176,.55);color:inherit;text-transform:none;letter-spacing:0}
+.ts-seq b{font:700 12px/1.25 var(--ui-body);white-space:nowrap}
+.ts-seq small{font:500 11px/1.25 var(--ui-body);opacity:.75;letter-spacing:0;text-transform:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+.ts-seqwarn{display:block;font-style:normal;margin-top:4px;padding:6px 9px;border-radius:8px;background:#FDECEA;color:#8A1C1C;box-shadow:inset 0 0 0 1px #E8A7A0;font:600 12px/1.3 var(--ui-body);white-space:normal;text-transform:none;letter-spacing:0}
+.ts-hoyt{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}
+.ts-hoyt>b{max-width:100%}
+.ts-seqbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 12px}
+.ts-seqbar .ts-seq{margin:0;padding:6px 12px}.ts-seqbar .ts-seq b{font-size:14px}.ts-seqbar .ts-seq small{font-size:12px}
+.ts-seqbar .ts-seqwarn{margin:0;font-size:14px;padding:8px 12px}
