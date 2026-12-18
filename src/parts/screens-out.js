@@ -263,7 +263,12 @@ function Out(root,opt){
   function renderRest(r){
     r=r||{};var logo=r.logo||(window.TS_DEFAULT_LOGO||'');
     rest.style.setProperty('--lk',String(+r.logoK||1));
-    rest.innerHTML='<div class="ts-restc">'+(logo?'<img class="ts-rlogo" src="'+E(logo)+'" alt="">':'')+'<div class="ts-rt">'+R(r.title||'')+'</div>'+(r.sub?'<div class="ts-rs">'+R(r.sub)+'</div>':'')+(r.clock!==false?'<div class="ts-clock"></div>':'')+'</div>';
+    /* Logo de Permanecemos: el símbolo dibujado (no es imagen) y animado con CSS: entra pieza por pieza y luego respira */
+    var pm=r.mark==='permanecemos'?'<div class="ts-pm"><div class="ts-pmhalo"></div><svg class="ts-pmsym" viewBox="0 0 100 100" aria-hidden="true">'
+      +'<path class="p1" d="M10 10H32V90H10Z"/><path class="p2" fill-rule="evenodd" d="M38 10H76L90 24V48L76 62H38Z M52 24V48H70L76 42V30L70 24Z"/>'
+      +'<path class="p3" d="M38 68H54V90H38Z"/><path class="p4" d="M60 68H76L66 90H60Z"/></svg>'
+      +'<div class="ts-pmword">Permanecemos</div></div>':'';
+    rest.innerHTML='<div class="ts-restc'+(pm?' pm':'')+'">'+(pm||(logo?'<img class="ts-rlogo" src="'+E(logo)+'" alt="">':''))+'<div class="ts-rt">'+R(r.title||'')+'</div>'+(r.sub?'<div class="ts-rs">'+R(r.sub)+'</div>':'')+(r.clock!==false?'<div class="ts-clock"></div>':'')+'</div>';
     tick();
   }
   function tick(){var c=rest.querySelector('.ts-clock');if(!c)return;var d=new Date(),hh=d.getHours(),mm=d.getMinutes(),ap=hh<12?'a. m.':'p. m.';c.textContent=((hh%12)||12)+':'+(mm<10?'0':'')+mm+' '+ap}

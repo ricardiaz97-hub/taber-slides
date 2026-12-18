@@ -439,7 +439,7 @@ var C={tab:'canciones',item:null,cards:[],live:-1,songId:null,passage:null};
 var preview=null,deckVer=0,deckDirty=false,deckNames=[];
 var el={};
 
-function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:logoRef(API.logo()),logoK:D.set.logoK||1}}
+function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:logoRef(API.logo()),logoK:D.set.logoK||1,mark:D.set.restMark==='permanecemos'?'permanecemos':''}}
 /* Rendimiento: el logo (una imagen pesada) ya no viaja completo por el Wi-Fi en cada cambio de letra.
    Con el programa v10 o más nuevo se sube una sola vez y las pantallas lo bajan por su dirección.
    Mientras se sube, o con un programa más viejo, se manda como antes. */
@@ -650,6 +650,9 @@ function buildSide(){
   var songBgChk=h('label',{class:'u-chk'},h('input',{type:'checkbox',checked:D.set.songBg!==false,onchange:function(e){D.set.songBg=e.target.checked;save();push()}}),'Usar el video de fondo de cada canción');
   el.side.appendChild(h('div',{class:'ts-sec','data-tab':'fondo'},h('h2',{class:'u-h'},'Fondo'),el.bgs,mediaIn,songBgChk,lite));
   el.side.appendChild(h('div',{class:'ts-sec','data-tab':'descanso'},h('h2',{class:'u-h'},'Pantalla de descanso'),
+    h('div',{class:'u-field'},h('span',{class:'u-lab'},'Logo'),h('div',{class:'ts-row wrap'},[['','De la iglesia'],['permanecemos','Permanecemos (con movimiento)']].map(function(o){
+      return h('button',{type:'button',class:'u-btn sm'+((D.set.restMark||'')===o[0]?' pri':''),onclick:function(e){D.set.restMark=o[0];save();push();
+        [].forEach.call(e.currentTarget.parentNode.children,function(b){b.classList.remove('pri')});e.currentTarget.classList.add('pri')}},o[1])}))),
     h('div',{class:'u-field'},h('span',{class:'u-lab'},'Título'),restT),h('div',{class:'u-field'},h('span',{class:'u-lab'},'Debajo'),restS),
     (function(){var out=h('output',{},Math.round((D.set.logoK||1)*100)+'%'),t=0;
       return h('div',{class:'u-field'},h('label',{for:'ts-lk'},'Tamaño del logo ',out),h('input',{type:'range',class:'u-rng',id:'ts-lk',min:.5,max:1.4,step:.05,value:D.set.logoK||1,
