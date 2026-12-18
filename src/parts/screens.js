@@ -1357,9 +1357,110 @@ function mediaThumb(m){
   return h('span',{class:'ts-mthumb'},k==='video'?h('video',{src:m.url+'#t=0.5',muted:true,preload:'metadata'}):h('img',{src:m.url,alt:''}),
     h('span',{class:'ts-mname'},(k==='video'?'▶ ':'')+(m.name||'Archivo')+(m.from==='arpa'?' · de Arpa':'')));
 }
+/* ---------- Grupos de medios ----------
+   Para ordenar lo de cada prédica o cada parte del culto: «Predica pastor invitado», «Predica pastor Ismael Alas»…
+   Cada grupo guarda sus archivos en orden (se enumeran 1, 2, 3…) y puede tener subgrupos adentro.
+   D.mgroups=[{id,name,items:[url],kids:[...]}]. Se guarda en biblioteca.json con todo lo demás.
+   Los archivos no se copian: un mismo archivo puede estar en varios grupos, y quitarlo de un grupo no lo borra. */
+function mgRoot(){if(!D.mgroups)D.mgroups=[];return D.mgroups}
+function mgPath(id,list,path){list=list||mgRoot();path=path||[];for(var i=0;i<list.length;i++){var g=list[i],p=path.concat([g]);if(g.id===id)return p;var r=mgPath(id,g.kids||[],p);if(r)return r}return null}
+function mgCur(){var p=C.mgroup?mgPath(C.mgroup):null;if(!p){C.mgroup=null;return null}return p[p.length-1]}
+function mgParentList(g){var p=mgPath(g.id);return p&&p.length>1?p[p.length-2].kids:mgRoot()}
+function mgMedia(g){var all=mediaAll();return (g.items||[]).map(function(u){return all.filter(function(m){return m.url===u})[0]}).filter(Boolean)}
+function mgCount(g){return mgMedia(g).length+(g.kids||[]).reduce(function(a,k){return a+mgCount(k)},0)}
+function mgOpen(id){C.mgroup=id||null;C.tab='media';drawLib();openMedia()}
+function mgName(title,start,cb){
+  var inp=h('input',{class:'u-in',type:'text',value:start||'',placeholder:'Ej.: Predica pastor invitado',onkeydown:function(e){if(e.key==='Enter'){e.preventDefault();ok()}}});
+  var ok=function(){var v=inp.value.trim();if(!v){inp.focus();return}close();cb(v)};
+  var close=API.dlg(title,h('div',{class:'ts-form'},inp),[
+    h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar'),
+    h('button',{class:'u-btn pri',type:'button',onclick:ok},'Guardar')],true);
+  setTimeout(function(){inp.focus();inp.select()},30);
+}
+function mgNew(parent){
+  mgName(parent?'Nuevo subgrupo en «'+parent.name+'»':'Nuevo grupo','',function(v){
+    var g={id:'g'+uid(),name:v,items:[],kids:[]};
+    if(parent){parent.kids=parent.kids||[];parent.kids.push(g)}else mgRoot().push(g);
+    save();mgOpen(g.id);API.toast('✓ Grupo «'+v+'» listo. Ahora agrégale sus imágenes y videos.');
+  });
+}
+function mgRename(g){mgName('Cambiar nombre',g.name,function(v){g.name=v;save();drawLib();openMedia()})}
+function mgDelete(g){
+  var n=(g.kids||[]).length;
+  API.ask('¿Borrar el grupo «'+g.name+'»'+(n?' y sus '+n+(n===1?' subgrupo':' subgrupos'):'')+'? Las imágenes y videos no se borran: siguen en «Todos los medios».','Borrar grupo').then(function(y){
+    if(!y)return;var p=mgPath(g.id),list=mgParentList(g),i=list.indexOf(g);if(i>=0)list.splice(i,1);
+    save();mgOpen(p&&p.length>1?p[p.length-2].id:null);
+  });
+}
+function mgMove(g,url,d){var a=g.items,i=a.indexOf(url),j=i+d;if(i<0||j<0||j>=a.length)return;a.splice(i,1);a.splice(j,0,url);save();openMedia()}
+function mgRemove(g,url){var i=g.items.indexOf(url);if(i>=0)g.items.splice(i,1);save();openMedia();API.toast('Se quitó del grupo (el archivo sigue en «Todos los medios»).')}
+function mgMoveGroup(g,d){var list=mgParentList(g),i=list.indexOf(g),j=i+d;if(i<0||j<0||j>=list.length)return;list.splice(i,1);list.splice(j,0,g);save();drawLib();openMedia()}
+/* Elegir qué archivos van en el grupo: se enumeran en el orden en que se tocan */
+function mgPick(g){
+  var sel=(g.items||[]).slice(),all=mediaAll();
+  var grid=h('div',{class:'ts-bgpick ts-mgpick'});
+  var draw=function(){
+    grid.innerHTML='';
+    all.forEach(function(m){
+      var k=sel.indexOf(m.url);
+      var b=h('button',{type:'button',class:'ts-bgpk'+(k>=0?' on':''),onclick:function(){var i=sel.indexOf(m.url);if(i>=0)sel.splice(i,1);else sel.push(m.url);draw()}},mediaThumb(m));
+      if(k>=0)b.appendChild(h('span',{class:'ts-anum'},String(k+1)));
+      grid.appendChild(b);
+    });
+    cnt.textContent=sel.length?sel.length+(sel.length===1?' elegido':' elegidos'):'Ninguno elegido';
+  };
+  var cnt=h('b',{});
+  var body=h('div',{class:'ts-form'},
+    h('p',{},'Toca las imágenes y videos que van en «'+g.name+'», en el orden en que se van a usar. El número es su orden; tócalo otra vez para quitarlo.'),
+    all.length?grid:h('p',{class:'ts-hint'},'Todavía no hay imágenes ni videos. Súbelos con «+ Subir imagen o video».'),cnt);
+  draw();
+  var close=API.dlg('Archivos de «'+g.name+'»',body,[
+    h('button',{class:'u-btn',type:'button',onclick:function(){close()}},'Cancelar'),
+    h('button',{class:'u-btn pri',type:'button',onclick:function(){
+      /* Los que no se ven aquí (por ejemplo, de una página sin el programa) se conservan al final */
+      var keep=(g.items||[]).filter(function(u){return !all.some(function(m){return m.url===u})});
+      g.items=sel.concat(keep);save();close();drawLib();openMedia()}},'Listo')]);
+}
+/* Árbol de grupos en la columna izquierda */
+function mgTree(){
+  var cur=C.mgroup,box=h('div',{class:'ts-mgtree'});
+  box.appendChild(h('button',{type:'button',class:'ts-mgrow'+(!cur?' on':''),onclick:function(){mgOpen(null)}},h('span',{},'Todos los medios'),h('small',{},String(mediaAll().length))));
+  var walk=function(list,lvl){list.forEach(function(g){
+    box.appendChild(h('button',{type:'button',class:'ts-mgrow'+(cur===g.id?' on':''),style:'padding-left:'+(10+lvl*16)+'px',onclick:function(){mgOpen(g.id)}},
+      h('span',{},(lvl?'└ ':'')+g.name),h('small',{},String(mgCount(g)))));
+    walk(g.kids||[],lvl+1);
+  })};
+  walk(mgRoot(),0);
+  return box;
+}
+/* Arriba, en el centro: dónde estás (Todos › Grupo › Subgrupo), lo que se puede hacer y los subgrupos como carpetas */
+function mgHead(){
+  var g=mgCur(),path=g?mgPath(g.id):[],box=h('div',{});
+  var crumbs=h('h2',{class:'ts-mgcrumbs'},h('button',{type:'button',onclick:function(){mgOpen(null)}},'Todos los medios'));
+  path.forEach(function(p){crumbs.appendChild(h('span',{},' › '));crumbs.appendChild(h('button',{type:'button',onclick:function(){mgOpen(p.id)}},p.name))});
+  var acts=g?[
+    h('button',{class:'u-btn pri sm',type:'button',onclick:function(){mgPick(g)}},'+ Agregar archivos'),
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){mgNew(g)}},'+ Subgrupo'),
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){mgRename(g)}},'Renombrar'),
+    h('button',{class:'u-btn sm',type:'button',title:'Subir este grupo en la lista',onclick:function(){mgMoveGroup(g,-1)}},'↑'),
+    h('button',{class:'u-btn sm',type:'button',title:'Bajar este grupo en la lista',onclick:function(){mgMoveGroup(g,1)}},'↓'),
+    h('button',{class:'u-btn sm',type:'button',onclick:function(){mgDelete(g)}},'Borrar grupo')]:
+    [h('button',{class:'u-btn pri sm',type:'button',onclick:function(){mgNew(null)}},'+ Nuevo grupo')];
+  box.appendChild(h('div',{class:'ts-midhd ts-mghd'},crumbs,h('div',{class:'ts-row wrap'},acts)));
+  var kids=g?(g.kids||[]):mgRoot();
+  if(kids.length)box.appendChild(h('div',{class:'ts-mgkids'},kids.map(function(k){
+    var first=mgMedia(k)[0];
+    return h('button',{type:'button',class:'ts-mgfold',onclick:function(){mgOpen(k.id)}},
+      h('span',{class:'ts-mgico'},first&&mKind(first)==='image'?h('img',{src:first.url,alt:''}):'▤'),
+      h('span',{class:'ts-mgtx'},h('b',{},k.name),h('small',{},mgCount(k)+(mgCount(k)===1?' archivo':' archivos')+((k.kids||[]).length?' · '+k.kids.length+((k.kids.length===1)?' subgrupo':' subgrupos'):''))));
+  })));
+  if(g&&C.cards.length)box.appendChild(h('p',{class:'ts-hint'},'Haz clic en uno para pasarlo a las pantallas. Con las flechas del teclado pasas al siguiente en este orden.'));
+  return box;
+}
 function openMedia(){
   C.item={kind:'media'};
-  C.cards=mediaAll().map(function(m){return {kind:'media',label:m.name,m:m}});
+  var g=mgCur(),list=g?mgMedia(g):mediaAll();
+  C.cards=list.map(function(m,i){return {kind:'media',label:(g?(i+1)+' · ':'')+m.name,m:m,n:g?i+1:0}});
   C.live=-1;if(S.show==='media'&&S.media)C.cards.forEach(function(c,i){if(c.m.id===S.media.id)C.live=i});
   drawCards();
 }
@@ -1367,12 +1468,19 @@ function libMedia(b){
   var n=mediaAll().length;
   var inp=h('input',{type:'file',accept:'image/*,video/*',multiple:true,hidden:true,onchange:function(e){
     var fs=[].slice.call(e.target.files);e.target.value='';
+    var g=mgCur();
     fs.reduce(function(p,f){return p.then(function(){API.toast('Cargando '+f.name+'…');return Link.upload(f).then(function(url){
       if(!Link.srv)localMedia.push({id:'l'+uid(),url:url,name:f.name,type:f.type,from:'taber'});
-    })})},Promise.resolve()).then(function(){API.toast(fs.length===1?'✓ Listo':'✓ '+fs.length+' archivos listos');if(!Link.srv){drawLib();openMedia()}}).catch(function(){API.toast('No se pudo cargar el archivo.')});
+      if(g&&url&&g.items.indexOf(url)<0){g.items.push(url);save()}
+    })})},Promise.resolve()).then(function(){API.toast((fs.length===1?'✓ Listo':'✓ '+fs.length+' archivos listos')+(g?' en «'+g.name+'»':''));drawLib();openMedia()}).catch(function(){API.toast('No se pudo cargar el archivo.')});
   }});
   b.appendChild(h('p',{class:'ts-state '+(n?'ok':'')},n?(n+(n===1?' archivo':' archivos')):'Todavía no hay imágenes ni videos'));
-  b.appendChild(h('div',{class:'ts-row wrap'},h('button',{class:'u-btn pri sm',type:'button',onclick:function(){inp.click()}},'+ Subir imagen o video'),inp));
+  var cg=mgCur();
+  b.appendChild(h('div',{class:'ts-row wrap'},h('button',{class:'u-btn pri sm',type:'button',onclick:function(){inp.click()}},cg?'+ Subir a «'+cg.name+'»':'+ Subir imagen o video'),inp));
+  b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'Grupos'),mgTree(),
+    h('div',{class:'ts-row wrap'},h('button',{class:'u-btn sm',type:'button',onclick:function(){mgNew(null)}},'+ Nuevo grupo'),
+      cg?h('button',{class:'u-btn sm',type:'button',onclick:function(){mgNew(cg)}},'+ Subgrupo'):null),
+    h('p',{class:'ts-hint'},'Un grupo por prédica o por parte del culto (por ejemplo «Predica pastor invitado»), con sus archivos en orden. Adentro puedes hacer subgrupos.')));
   b.appendChild(h('div',{class:'u-field'},h('span',{class:'u-lab'},'¿De dónde sale el sonido del video?'),
     h('select',{class:'u-sel',onchange:function(e){D.set.maudio=e.target.value;save();followAudio()}},
       [['arpa','De Arpa (la compu de la consola de audio)'],['aqui','De esta computadora'],['no','Sin sonido']].map(function(o){return h('option',{value:o[0],selected:(D.set.maudio||'arpa')===o[0]?'':null},o[1])}))));
@@ -1571,7 +1679,7 @@ function drawCards(soft){
   else if(C.item.kind==='bible'&&C.passage){M.appendChild(bibleHead());title=null}
   else if(C.item.kind==='sermon')title=D.sermon.title||'Prédica';
   else if(C.item.kind==='deck')title='Anuncios';
-  else if(C.item.kind==='media')title='Imágenes y videos';
+  else if(C.item.kind==='media'){title=null;M.appendChild(mgHead())}
   if(title!==null)M.appendChild(h('div',{class:'ts-midhd'},h('h2',{},title),acts));
   if(C.item.kind==='song'&&seqOf(C.item.song))M.appendChild(h('div',{class:'ts-seqbar'},seqTag(C.item.song),seqWarn(C.item.song),
     seqMissing(C.item.song)?null:h('small',{class:'ts-hint'},'Cuando Arpa toque esta canción, las pantallas pasan el video en vez de la letra.')));
@@ -1594,9 +1702,18 @@ function drawCards(soft){
     else body=h('span',{class:'tx'},c.label);
     var cb=h('button',{type:'button',class:'ts-cardbtn'+(c.kind==='anuncio'||c.kind==='media'?' anu':'')+(c.kind==='verso'&&c.n?' ts-vcard':'')+(c.hit?' hit':'')+(i===C.live&&S.show!=='fondo'?' live':''),title:c.label,onclick:function(){manualTake(c);goCard(i)}},body);
     if(c.kind==='anuncio')cb.appendChild(h('span',{class:'ts-anum'},String(i+1)));
+    if(c.kind==='media'&&c.n){
+      cb.appendChild(h('span',{class:'ts-anum'},String(c.n)));
+      var mg=mgCur(),u=c.m.url,last=c.n===C.cards.length;
+      grid.appendChild(h('div',{class:'ts-mcard'},cb,h('div',{class:'ts-mctl'},
+        h('button',{type:'button',title:'Mover antes',disabled:c.n===1?'':null,onclick:function(){mgMove(mg,u,-1)}},'←'),
+        h('button',{type:'button',title:'Mover después',disabled:last?'':null,onclick:function(){mgMove(mg,u,1)}},'→'),
+        h('button',{type:'button',title:'Quitar del grupo (no borra el archivo)',onclick:function(){mgRemove(mg,u)}},'Quitar'))));
+      return;
+    }
     grid.appendChild(cb);
   });
-  if(!C.cards.length)grid.appendChild(h('p',{class:'ts-empty'},'No hay pantallas todavía.'));
+  if(!C.cards.length)grid.appendChild(h('p',{class:'ts-empty'},C.item.kind==='media'?(mgCur()?'Este grupo todavía no tiene archivos. Toca «+ Agregar archivos».':'Todavía no hay imágenes ni videos.'):'No hay pantallas todavía.'));
   M.appendChild(grid);
   fitDeckThumbs(grid);
 }
