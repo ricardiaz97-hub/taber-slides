@@ -42,8 +42,10 @@ function startOutput(){
   probeServer().then(function(srv){
     if(srv){
       var role=obs?'obs':'pantalla',es=null,pollT=0;
-      var wantDeck=function(st){if(st&&st.deck&&st.deck.ver!==out.deckVersion()&&!obs){var v=st.deck.ver;fetch('/api/deck',{cache:'no-store'}).then(function(r){return r.text()}).then(function(html){out.setDeck(v,html,deckOpt);out.apply(st)})}};
-      var handle=function(st){onState(st);wantDeck(st)};
+      /* Los anuncios se bajan una sola vez por versión (antes, cada cambio de letra que llegaba mientras bajaban los volvía a pedir) */
+      var deckGet=-1,lastSt=null;
+      var wantDeck=function(st){if(st&&st.deck&&st.deck.ver!==out.deckVersion()&&st.deck.ver!==deckGet&&!obs){var v=deckGet=st.deck.ver;fetch('/api/deck',{cache:'no-store'}).then(function(r){return r.text()}).then(function(html){out.setDeck(v,html,deckOpt);out.apply(lastSt||st)}).catch(function(){}).then(function(){if(deckGet===v)deckGet=-1})}};
+      var handle=function(st){lastSt=st;onState(st);wantDeck(st)};
       if(window.EventSource){
         var open=function(){
           es=new EventSource('/api/events?role='+role);
@@ -94,7 +96,7 @@ var Link={
         es.addEventListener('arpa',function(e){try{var l=JSON.parse(e.data);if(self.srv&&!libFromServer){arpaQ.push.apply(arpaQ,l);return}if(self.onArpa)l.forEach(function(c){self.onArpa(c)})}catch(x){if(window.console)console.error('Arpa',x)}});
         es.addEventListener('media',function(e){try{self.media=JSON.parse(e.data)||[];self.mediaOk=true;if(self.onMedia)self.onMedia(self.media)}catch(x){}});
         es.addEventListener('sync',function(e){try{var sy=JSON.parse(e.data);if(self.onSync)self.onSync(sy)}catch(x){}});
-        es.onopen=function(){OUTM.CLOCK.measure()};
+        es.onopen=function(){OUTM.CLOCK.measure();logoUp={}};
         es.addEventListener('state',function(e){try{var st=JSON.parse(e.data);if(st&&st.src&&st.src!==MY&&self.onRemote)self.onRemote(st)}catch(x){}});
       }
       self.emit();return srv;
@@ -437,7 +439,21 @@ var C={tab:'canciones',item:null,cards:[],live:-1,songId:null,passage:null};
 var preview=null,deckVer=0,deckDirty=false,deckNames=[];
 var el={};
 
-function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:API.logo(),logoK:D.set.logoK||1}}
+function restState(){return {title:D.set.restTitle,sub:D.set.restSub,logo:logoRef(API.logo()),logoK:D.set.logoK||1}}
+/* Rendimiento: el logo (una imagen pesada) ya no viaja completo por el Wi-Fi en cada cambio de letra.
+   Con el programa v10 o más nuevo se sube una sola vez y las pantallas lo bajan por su dirección.
+   Mientras se sube, o con un programa más viejo, se manda como antes. */
+var logoUp={},logoLast=null,logoKey='';
+function strHash(t){var a=5381,b=52711,i,c;for(i=0;i<t.length;i++){c=t.charCodeAt(i);a=(a*33)^c;b=(b*31)^c}return (a>>>0).toString(36)+(b>>>0).toString(36)+t.length.toString(36)}
+function logoRef(l){
+  if(!l||!Link.srv||!Link.srv.server||!(Link.srv.server.v>=10)||!/^data:image\/[A-Za-z0-9.+-]+;base64,/.test(l.slice(0,80)))return l;
+  if(l!==logoLast){logoLast=l;logoKey=strHash(l)}
+  var k=logoKey,u=logoUp[k];
+  if(u&&u!=='busy'&&u!=='no')return u;
+  if(!u){logoUp[k]='busy';
+    fetch('/api/logo',{method:'POST',headers:{'Content-Type':'text/plain'},body:l}).then(function(r){if(!r.ok)throw 0;logoUp[k]='/api/logo?h='+k;push()}).catch(function(){logoUp[k]='no'})}
+  return l;
+}
 function push(){
   S.rev++;S.rest=restState();S.lite=D.set.lite;S.tz=D.set.tz||1;S.legible=D.set.legible!==false;
   var o=JSON.parse(JSON.stringify(S)),sb=songBg(liveSong);
@@ -1700,6 +1716,7 @@ function boot(){
   API.onChange=function(){deckDirty=true;scheduleDeck(1500)};
   build();
   S.theme=API.theme();if(window.RD&&RD.setStyle)RD.setStyle(S.theme);
+  autoTheme();
   Link.init().then(function(srv){
     scheduleDeck(800);
     if(srv)loadServerLib().then(function(){S.level=D.set.level;S.bg=S.bg&&S.bg.id==='media'?S.bg:{id:D.set.bg};syncServerBibles();syncServerSongs();drawLib();drawBgs();drawCards();push();arpaFlush()});
@@ -1716,6 +1733,15 @@ function boot(){
   });
 }
 
+/* Actualización del 18 de diciembre de 2026: el diseño pasa solo a «Permanecemos» (Anuncios, Redes y pantallas).
+   Se hace una sola vez en cada computadora; si después alguien elige otro diseño, se respeta. */
+function autoTheme(){
+  var K='taber-auto-tema-permanecemos-2026-12-18';
+  try{if(localStorage.getItem(K))return;if(Date.now()<new Date(2026,11,18).getTime())return;localStorage.setItem(K,'1')}catch(e){return}
+  if(API.theme()==='permanecemos')return;
+  TS_syncTheme('permanecemos','auto');
+  setTimeout(function(){API.toast('✓ El diseño cambió solo a «Permanecemos». Puedes cambiarlo en «Diseño», arriba.')},1200);
+}
 function checkNewVersion(){
   fetch('/api/update',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
     if(!j||!j.changed)return;

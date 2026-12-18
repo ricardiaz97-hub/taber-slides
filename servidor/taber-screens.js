@@ -8,7 +8,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=9;
+const TABER_SERVER_V=10;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -184,6 +184,8 @@ function bibles(){
 if(!INDEX){console.error('No encontré index.html. Pon este programa en la misma carpeta que index.html de Taber.');process.exit(1)}
 
 let state=null,deck='',deckType='text/html; charset=utf-8';
+/* Logo del descanso (v10): se sube una vez y las pantallas lo bajan por su dirección, en vez de viajar completo en cada cambio de letra */
+let logo=null;
 /* Canciones, prédica y ajustes: se guardan en biblioteca.json, en la misma carpeta del programa.
    Así no se pierden aunque se borre el navegador, y cualquiera puede añadir canciones. */
 const LIB=path.join(DATA_DIR,'biblioteca.json');
@@ -310,6 +312,15 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/api/biblias')return send(res,200,JSON.stringify(bibles()),'application/json');
     const bm=/^\/biblia\/([A-Za-z0-9_-]{1,40})\.json$/.exec(p);
     if(bm){const d=findBibleDir(),f=d&&path.join(d,bm[1]+'.json');if(f&&fs.existsSync(f))return send(res,200,fs.readFileSync(f),'application/json; charset=utf-8');return send(res,404,'No existe')}
+    if(p==='/api/logo'&&req.method==='POST'){
+      const b=await readBody(req,20e6);const m=/^data:(image\/[A-Za-z0-9.+-]+);base64,([\s\S]*)$/.exec(b.toString('utf8'));
+      if(!m)return send(res,400,'{"ok":false}','application/json');
+      logo={type:m[1],buf:Buffer.from(m[2],'base64')};return send(res,200,'{"ok":true}','application/json');
+    }
+    if(p==='/api/logo'&&req.method==='GET'){
+      if(!logo)return send(res,404,'No existe');
+      res.writeHead(200,{'Content-Type':logo.type,'Cache-Control':'max-age=31536000','Access-Control-Allow-Origin':'*'});return res.end(logo.buf);
+    }
     if(p==='/api/state'&&req.method==='GET')return send(res,200,JSON.stringify(state||{}),'application/json');
     if(p==='/api/state'&&req.method==='POST'){
       const b=await readBody(req,8e6);const st=JSON.parse(b.toString('utf8'));

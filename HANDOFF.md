@@ -108,6 +108,13 @@ Está en el README, en «Armar el paquete para la iglesia». Lo clave:
 - La computadora de la iglesia es lenta: hay «Modo ligero» y los fondos se dibujan en un canvas chico.
 - Probar con Playwright: el servidor en local, la consola en `/` y la pantalla en `/pantalla`. Las pruebas que se usaron cubrían letras, Biblia, prédica, anuncios, OBS, temas, interruptores, guardar canciones y la actualización.
 
+## Rendimiento de las pantallas (18 dic 2026, servidor v10)
+- Fondos animados (`BG` en screens-out.js): se paran solos cuando no se ven (Negro, anuncios, imagen o video a pantalla completa, o la vista previa mientras se editan Anuncios o Redes, con `IntersectionObserver`). «Liso» se dibuja una sola vez. Resplandor y Liso usan un canvas más chico (se ven igual). Si la compu va sobrada, hasta 60 cuadros; si no, 36 (Modo ligero y la vista previa, 20). Partículas con `globalAlpha` en vez de un color nuevo por partícula.
+- `fitText` hace búsqueda binaria sobre los mismos tamaños de antes (mismo resultado, unas 4 mediciones en vez de hasta 12).
+- El logo del descanso ya no viaja completo en cada cambio de letra: con el servidor v10 se sube una vez (`POST /api/logo`, en memoria) y el estado lleva `/api/logo?h=…` (`logoRef` en screens.js). Con un servidor más viejo se manda como antes.
+- La pantalla baja los anuncios una sola vez por versión (`deckGet` en `startOutput`).
+- **Cambio automático a Permanecemos** (`autoTheme` en screens.js): desde el 18 dic 2026, una sola vez por computadora (`localStorage` `taber-auto-tema-permanecemos-2026-12-18`); si después eligen otro diseño, se respeta.
+
 ## LUTs por estilo
 - Cada estilo escoge su LUT (Permanecemos = el «activo» con Cine Verde; Vidrio, Resplandor y Firmes tienen el suyo e intensidad). Firmes usa «Kodak Color» al 80 % si está cargado y nunca se escogió otro.
 - Los LUTs viven en el navegador (localStorage `taber-luts`) y en el programa: `GET/POST /api/luts` guarda los `.cube` en la carpeta `luts/` junto al programa (servidor v4). La app los baja sola al abrir y sube los que cargues, así todas las compus que usan ese programa quedan iguales.
