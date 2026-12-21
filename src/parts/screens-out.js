@@ -250,7 +250,7 @@ function Out(root,opt){
       if(el.readyState>=2)requestAnimationFrame(show);else{el.addEventListener('loadeddata',show,{once:true});setTimeout(show,1500)}
     }else requestAnimationFrame(show);
   }
-  var tzK=1;
+  var tzK=1,nxWas=null,nxIm=null;
   function renderText(tx,level){
     var old=[].slice.call(txt.children);
     old.forEach(function(c){c.classList.add('out');setTimeout(function(){c.remove()},650)});
@@ -275,14 +275,27 @@ function Out(root,opt){
   clockT=setInterval(tick,10000);
 
   /* Imagen o video a pantalla completa (show:'media'). El video va sin sonido: el audio sale de Arpa. */
-  function setMV(m){
-    var key=m&&m.src?m.src:null;if(key===mvKey)return;mvKey=key;
-    mv.innerHTML='';mvEl=null;clearInterval(mvT);if(!key)return;
+  var mvOn=false;
+  function setMV(m,on){
+    var key=m&&m.src?m.src:null,was=mvOn;mvOn=on;if(key===mvKey)return;mvKey=key;
+    var olds=[].slice.call(mv.children),drop=function(){olds.forEach(function(o){o.remove()})};
+    olds.forEach(function(o){if(o.tagName==='VIDEO')o.pause()});
+    mvEl=null;clearInterval(mvT);
+    /* De una imagen a otra: la nueva entra encima con un fundido, ya cargada, sin pasar por negro.
+       Si no había nada a la vista, lo viejo se quita en el acto para que no se asome */
+    var soft=!!(key&&was&&on&&olds.length);if(!soft)drop();if(!key)return;
+    var put=function(n,ev){
+      if(soft){
+        n.className='ent';var done=false,go=function(){if(done)return;done=true;requestAnimationFrame(function(){n.classList.add('ok')});setTimeout(drop,520)};
+        n.addEventListener(ev,go,{once:true});n.addEventListener('error',go,{once:true});setTimeout(go,1500);
+      }
+      mv.appendChild(n);
+    };
     if(m.kind==='video'){
       var v=document.createElement('video');v.muted=!m.sound||!!opt.preview;v.preload='auto';v.playsInline=true;v.setAttribute('playsinline','');v.src=m.src;
       v.addEventListener('loadedmetadata',function(){follow(v,mvSync)});
-      mvEl=v;mv.appendChild(v);mvT=setInterval(function(){follow(mvEl,mvSync)},250);
-    }else{var im=document.createElement('img');im.src=m.src;im.alt='';mv.appendChild(im)}
+      mvEl=v;put(v,'loadeddata');mvT=setInterval(function(){follow(mvEl,mvSync)},250);
+    }else{var im=document.createElement('img');im.alt='';put(im,'load');im.src=m.src}
   }
   function showDeck(i,auto,secs){
     if(!deckRt){deckWait=i;return}
@@ -324,7 +337,7 @@ function Out(root,opt){
       last.lvl=lvl;
       var rk=JSON.stringify(st.rest||{});if(rk!==last.rest){renderRest(st.rest);last.rest=rk}
       /* Imagen o video a pantalla completa */
-      if(!opt.obs)setMV(st.media);
+      if(!opt.obs){setMV(st.media,show==='media');if(st.nx&&st.nx!==nxWas&&!opt.preview){nxWas=st.nx;nxIm=new Image();nxIm.src=st.nx}}
       if(st.media&&st.media.sync&&(!mvSync||mvSync.id!==st.media.id))mvSync=st.media.sync;
       /* Anuncios */
       if(st.deck&&show==='anuncios')showDeck(st.deck.i||0);

@@ -1802,7 +1802,7 @@ var RD=(function(){
     estilo:'<path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/>',
     tamano:'<path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>'};
   var PANES={diseno:'Diseño',slides:'Slides',texto:'Texto',fotos:'Fotos',elementos:'Elementos',estilo:'Estilo',tamano:'Tamaño'};
-  var pane='diseno';
+  var pane='diseno',paneWas=null;
   function panesNow(){return isCar()?['diseno','slides','texto','fotos','estilo','tamano']:['diseno','texto','fotos','elementos','estilo','tamano']}
   function ico(k){var sp=document.createElement('span');sp.className='cv-ic';sp.setAttribute('aria-hidden','true');sp.innerHTML='<svg viewBox="0 0 24 24">'+IC[k]+'</svg>';return sp}
   function drawRail(){
@@ -1814,6 +1814,7 @@ var RD=(function(){
         if(carFocus>=0&&isCar()){carFocus=-1;later(0)}
         pane=k;drawSide();el.side.scrollTop=0}},ico(k),h('span',{},PANES[k])));
     });
+    TFX.glide('rail-redes',el.rail.querySelector('[aria-current="true"]'));
   }
   function estiloSec(){
     var out=[h('h2',{class:'u-h'},'Lenguaje de diseño')];
@@ -1865,6 +1866,7 @@ var RD=(function(){
     b.appendChild(h('h2',{class:'cv-ptitle'},title));
     nodes.forEach(function(n){b.appendChild(n)});
     b.scrollTop=keep;drawStrip();
+    if(paneWas!==title){if(paneWas)[].slice.call(b.children,0,8).forEach(function(n){TFX.play(n,[{opacity:0,transform:'translateX(-8px)'},{opacity:1,transform:'none'}],{duration:220})});paneWas=title}
   }
   /* tira de abajo: las fotos (una imagen) o los slides (carrusel) */
   function drawStrip(){

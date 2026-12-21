@@ -163,6 +163,9 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-out[data-show="anuncios"] .ts-dk{opacity:1}
 .ts-mv{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .45s ease;pointer-events:none}
 .ts-mv img,.ts-mv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ts-mv>*{background:#000}
+.ts-mv>.ent{opacity:0;transition:opacity .45s ease}
+.ts-mv>.ent.ok{opacity:1}
 .ts-out[data-show="media"] .ts-mv{opacity:1}
 .ts-out.obs .ts-mv{display:none}
 .ts-view{pointer-events:none}
@@ -314,10 +317,6 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-mthumb{position:absolute;inset:0;display:block;background:#000}
 .ts-mthumb img,.ts-mthumb video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .ts-mname{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font-size:12px;line-height:1.25;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ts-transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin:0 0 12px;border:1px solid var(--ui-line,rgba(255,255,255,.14));border-radius:10px}
-.ts-trname{flex:1 1 200px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ts-trtime{font-variant-numeric:tabular-nums;font-weight:700;min-width:84px}
-.ts-transport .ts-hint{margin:0;flex-basis:100%}
 /* Arpa: chip en la barra y tarjeta de estado en la columna derecha */
 .ts-arpachip{display:inline-flex;align-items:center;gap:8px;font-weight:700}
 .ts-arpachip i,.ts-arpacard>i{width:10px;height:10px;border-radius:50%;background:#8A93A8;flex:none;box-shadow:0 0 0 3px rgba(138,147,168,.25)}
@@ -394,34 +393,6 @@ html:has(.ts-outbody.obs){background:transparent!important}
 .ts-seqbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:-4px 0 12px}
 .ts-seqbar .ts-seq{margin:0;padding:6px 12px}.ts-seqbar .ts-seq b{font-size:14px}.ts-seqbar .ts-seq small{font-size:12px}
 .ts-seqbar .ts-seqwarn{margin:0;font-size:14px;padding:8px 12px}
-
-/* Grupos de medios */
-.ts-mgtree{display:flex;flex-direction:column;gap:2px;margin:4px 0 8px}
-.ts-mgrow{display:flex;align-items:center;gap:8px;text-align:left;background:none;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;color:inherit;font:inherit;font-size:14px}
-.ts-mgrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ts-mgrow small{opacity:.6;font-size:12px}
-.ts-mgrow:hover{background:rgba(127,127,127,.12)}
-.ts-mgrow.on{background:var(--ui-acc,#1866B0);color:#fff}
-.ts-mghd{flex-direction:column;align-items:flex-start;gap:10px}
-.ts-mgcrumbs{flex:none!important;width:100%;overflow:visible!important;display:flex;align-items:center;flex-wrap:wrap;gap:2px;white-space:normal!important}
-.ts-mgcrumbs button{background:none;border:0;padding:2px 4px;border-radius:6px;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
-.ts-mgcrumbs button:hover{background:rgba(127,127,127,.15)}
-.ts-mgcrumbs button:last-child{color:var(--ui-acc,#1866B0)}
-.ts-mgkids{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:14px}
-.ts-mgfold{display:flex;align-items:center;gap:10px;text-align:left;padding:8px;border:1px solid var(--ui-line,rgba(127,127,127,.3));border-radius:10px;background:rgba(127,127,127,.06);color:inherit;font:inherit;cursor:pointer}
-.ts-mgfold:hover{border-color:var(--ui-acc,#1866B0)}
-.ts-mgico{flex:none;width:56px;height:40px;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(127,127,127,.18);font-size:20px}
-.ts-mgico img{width:100%;height:100%;object-fit:cover}
-.ts-mgtx{display:flex;flex-direction:column;min-width:0}
-.ts-mgtx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ts-mgtx small{opacity:.65;font-size:12px}
-.ts-mcard{display:flex;flex-direction:column;gap:4px}
-.ts-mcard .ts-cardbtn{width:100%}
-.ts-mctl{display:flex;gap:4px}
-.ts-mctl button{flex:1;border:1px solid var(--ui-line,rgba(127,127,127,.3));background:none;color:inherit;border-radius:6px;padding:4px 0;font:inherit;font-size:12px;cursor:pointer}
-.ts-mctl button:hover:not([disabled]){border-color:var(--ui-acc,#1866B0)}
-.ts-mctl button[disabled]{opacity:.3;cursor:default}
-.ts-mgpick .ts-bgpk{position:relative}
 
 /* Descanso con el logo de Permanecemos: símbolo dibujado, entra pieza por pieza y después respira.
    Solo transform y opacity, para que no trabe las computadoras lentas. */
