@@ -4190,10 +4190,11 @@ function syncTarget(sy,dur){
   if(dur&&isFinite(dur)&&t>dur)t=sy.loop?t%dur:dur;return Math.max(0,t);
 }
 function follow(v,sy){
-  if(!v||!sy||v.readyState<1)return;
+  if(!v||!sy||v.readyState<1||v.seeking)return;
   var tg=syncTarget(sy,v.duration),diff=v.currentTime-tg,end=v.duration&&tg>=v.duration-0.05&&!sy.loop;
   if(!sy.playing||end){if(!v.paused)v.pause();if(Math.abs(diff)>0.05)try{v.currentTime=tg}catch(e){}v.playbackRate=1;return}
-  if(Math.abs(diff)>0.4){try{v.currentTime=tg}catch(e){}v.playbackRate=1}
+  /* Con Wi-Fi lento no se brinca cada 250 ms: cada brinco vuelve a pedir el video y nunca termina de cargar. Uno cada 2 s */
+  if(Math.abs(diff)>0.4){var nw=Date.now();if(nw-(v._tsSk||0)<2000)return;v._tsSk=nw;try{v.currentTime=tg}catch(e){}v.playbackRate=1}
   else v.playbackRate=Math.max(.95,Math.min(1.05,1-diff*.5));
   if(v.paused){var pl=v.play();if(pl&&pl.catch)pl.catch(function(){})}
 }

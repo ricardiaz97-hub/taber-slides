@@ -8,7 +8,7 @@
    Otra computadora (por ejemplo Arpa) se conecta con el puente: ver servidor/PUENTE-ARPA.md. */
 'use strict';
 /* Versión del programa. Súbela cada vez que cambies este archivo: así se sabe cuál es más nueva. */
-const TABER_SERVER_V=10;
+const TABER_SERVER_V=11;
 
 /* ===== El programa también se actualiza solo =====
    Al abrir, antes de arrancar, descarga este mismo archivo (servidor/taber-screens.js) de la página
@@ -204,11 +204,21 @@ const MIME={mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quickti
 function loadMediaDir(){
   try{fs.mkdirSync(MEDIA_DIR,{recursive:true})}catch(e){}
   let files=[];try{files=fs.readdirSync(MEDIA_DIR)}catch(e){return}
-  files.forEach(f=>{const m=/^(m\d+)-(.+)$/.exec(f);if(!m)return;let st;try{st=fs.statSync(path.join(MEDIA_DIR,f))}catch(e){return}
+  files.forEach(f=>{
+    /* Subidas a medias (v11): se guardan como .subida-….part para poder reanudarlas; a los 2 días se borran */
+    if(/^\.subida-/.test(f)){try{if(Date.now()-fs.statSync(path.join(MEDIA_DIR,f)).mtimeMs>48*3600e3)fs.unlinkSync(path.join(MEDIA_DIR,f))}catch(e){}return}
+    const m=/^(m\d+)-(.+)$/.exec(f);if(!m)return;let st;try{st=fs.statSync(path.join(MEDIA_DIR,f))}catch(e){return}
     const n=+m[1].slice(1);if(n>mediaN)mediaN=n;const ext=(f.split('.').pop()||'').toLowerCase();
     media.set(m[1],{file:path.join(MEDIA_DIR,f),name:m[2],type:MIME[ext]||'application/octet-stream',size:st.size,from:'',t:st.mtimeMs})});
 }
 function safeName(n){return String(n||'archivo').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(-80)||'archivo'}
+/* Subidas que se pueden reanudar (v11). Con ?size= (el tamaño total) lo que llega se guarda en un .part;
+   si el Wi-Fi corta, GET /api/media/subida?name=&size= dice cuánto llegó y se sigue con &offset=.
+   Solo al llegar completo se renombra a m<N>-nombre y entra a la lista: nunca se lista un video a medias. */
+const ups=new Set();
+function partOf(name,size){return path.join(MEDIA_DIR,'.subida-'+crypto.createHash('sha1').update(name+'|'+size).digest('hex').slice(0,16)+'.part')}
+function fsize(f){try{return fs.statSync(f).size}catch(e){return 0}}
+function doneId(name,size){for(const [id,m] of media)if(m.name===name&&m.size===size)return id;return null}
 /* Reloj común: los videos se sincronizan con la hora de este servidor (Arpa y las pantallas la piden con /api/time) */
 let sync=null;
 const clients=new Set();global.TABER_CLIENTS=clients;
@@ -354,14 +364,47 @@ const server=http.createServer(async(req,res)=>{
       return send(res,200,'{"ok":true}','application/json');
     }
     if(p==='/api/media'&&req.method==='GET')return send(res,200,JSON.stringify(mediaList()),'application/json');
+    if(p==='/api/media/subida'&&req.method==='GET'){
+      const name=safeName(u.searchParams.get('name')),total=+(u.searchParams.get('size')||0);
+      if(!(total>0))return send(res,400,'{"ok":false}','application/json');
+      const id=doneId(name,total),pf=partOf(name,total);
+      if(id)return send(res,200,JSON.stringify({id,url:'/media/'+id,name,done:true,have:total}),'application/json');
+      return send(res,200,JSON.stringify({have:fsize(pf),busy:ups.has(pf)}),'application/json');
+    }
     if(p==='/api/media'&&req.method==='POST'){
-      const id='m'+(++mediaN),name=safeName(u.searchParams.get('name')||(id+'.bin')),file=path.join(MEDIA_DIR,id+'-'+name);
+      const name=safeName(u.searchParams.get('name')||('m'+(mediaN+1)+'.bin')),total=+(u.searchParams.get('size')||0)||0;
+      const clen=req.headers['content-length']!=null?+req.headers['content-length']:-1;
       try{fs.mkdirSync(MEDIA_DIR,{recursive:true})}catch(e){}
+      /* Con size se puede reanudar; sin size (la consola, arpa-puente viejo) es un temporal que se borra si se corta */
+      const pf=total>0?partOf(name,total):path.join(MEDIA_DIR,'.subida-'+crypto.randomBytes(6).toString('hex')+'.part');
+      if(ups.has(pf))return send(res,409,JSON.stringify({ok:false,busy:true,have:fsize(pf),error:'Ese archivo ya se está subiendo'}),'application/json');
+      const have=total>0?fsize(pf):0,offset=total>0?+(u.searchParams.get('offset')||0):0;
+      if(offset&&offset!==have)return send(res,409,JSON.stringify({ok:false,have,error:'Hay que seguir desde '+have}),'application/json');
+      if(total>0&&clen>=0&&offset+clen>total)return send(res,400,JSON.stringify({ok:false,error:'Más grande de lo dicho'}),'application/json');
+      ups.add(pf);
       /* Se guarda directo al disco, sin cargarlo entero en memoria (los videos pesan) */
-      let size=0;const ws=fs.createWriteStream(file);
-      await new Promise((ok,bad)=>{req.on('data',d=>{size+=d.length;if(size>4e9){bad(new Error('grande'));req.destroy()}});req.pipe(ws);ws.on('finish',ok);ws.on('error',bad);req.on('error',bad)});
+      let got=0,cut=false;const ws=fs.createWriteStream(pf,{flags:offset?'a':'w'});
+      const closed=new Promise(ok=>{ws.on('close',ok);ws.on('error',ok)});
+      const result=await new Promise(ok=>{
+        let fin=false;const end=v=>{if(fin)return;fin=true;ok(v)};
+        const abort=()=>{if(fin)return;cut=true;req.unpipe(ws);ws.end();end('cortada')};
+        req.on('data',d=>{got+=d.length;if(got>4e9){abort();req.destroy()}});
+        req.on('aborted',abort);req.on('error',abort);res.on('close',abort);
+        /* Wi-Fi colgado: si en 30 s no llega nada, se corta (Node 13+ no tiene tiempo límite por su cuenta) */
+        req.setTimeout(30000,()=>{abort();req.destroy()});
+        ws.on('error',()=>{cut=true;end('disco')});
+        ws.on('finish',()=>end('ok'));
+        req.pipe(ws);
+      });
+      await closed;ups.delete(pf);
+      const now=fsize(pf),rm=()=>{try{fs.unlinkSync(pf)}catch(e){}};
+      if(result!=='ok'||cut){if(!total||result==='disco')rm();if(!res.headersSent)send(res,result==='disco'?500:400,JSON.stringify({ok:false,have:total?fsize(pf):0,error:result==='disco'?'No se pudo guardar en '+MEDIA_DIR:'Se cortó la subida'}),'application/json');return}
+      if(clen>=0&&got!==clen){if(!total)rm();return send(res,400,JSON.stringify({ok:false,have:total?now:0,error:'Llegó incompleto'}),'application/json')}
+      if(total>0&&now!==total){if(now>total)rm();return send(res,409,JSON.stringify({ok:false,have:now>total?0:now,error:'Falta una parte'}),'application/json')}
+      const id='m'+(++mediaN),file=path.join(MEDIA_DIR,id+'-'+name);
+      try{fs.renameSync(pf,file)}catch(e){rm();return send(res,500,JSON.stringify({ok:false,error:'No se pudo guardar en '+MEDIA_DIR}),'application/json')}
       const type=req.headers['content-type']||MIME[(name.split('.').pop()||'').toLowerCase()]||'application/octet-stream';
-      media.set(id,{file,name,type,size,from:u.searchParams.get('from')||'',t:Date.now()});
+      media.set(id,{file,name,type,size:now,from:u.searchParams.get('from')||'',t:Date.now()});
       const ml=JSON.stringify(mediaList());toRole('operador','media',ml);toRole('arpa','media',ml);
       return send(res,200,JSON.stringify({id,url:'/media/'+id,name,kind:mediaKind(type,name)}),'application/json');
     }
@@ -386,7 +429,8 @@ const server=http.createServer(async(req,res)=>{
   }catch(e){send(res,400,'Error: '+e.message)}
 });
 global.TABER_HTTP=server;
-setInterval(()=>{for(const c of clients){try{c.res.write(': ping\n\n')}catch(e){}}},15000);
+/* Latido cada 15 s. Va como evento «ping» (v11) para que Arpa note una conexión muerta y se reconecte; las páginas lo ignoran */
+setInterval(()=>{for(const c of clients){try{c.res.write('event: ping\ndata: {}\n\n')}catch(e){}}},15000);
 
 server.on('error',e=>{
   if(e.code==='EADDRINUSE'){

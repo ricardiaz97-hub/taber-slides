@@ -53,6 +53,9 @@ En `songs` y `setlist`, una canción puede traer `videoSecuencia: true, video: "
 ## 3. Archivos
 
 - **Mandar a Taber**: `POST /api/media?from=arpa&name=video.mp4`, con el archivo como cuerpo y su `Content-Type`. Responde `{id, url, name, kind}`. Se guarda en la carpeta `multimedia` junto al programa, así no se pierde al cerrar.
+- **Nunca se lista un archivo a medias** (servidor v11): se escribe con nombre temporal y solo entra a `/api/media` cuando llegó completo (se compara con `Content-Length`). Si el Wi‑Fi corta, o pasan 30 s sin que llegue nada, se descarta.
+- **Reanudar un video grande**: agrega `&size=<bytes totales>`. Si se corta, lo que llegó se guarda; `GET /api/media/subida?name=video.mp4&size=<bytes>` contesta `{have}` (bytes que ya tiene; `busy: true` si el intento anterior aún se está cerrando) o `{id, done:true}` si ya está entero. Se sigue con `POST /api/media?from=arpa&name=…&size=…&offset=<have>` y el resto del archivo como cuerpo. Un `offset` que no cuadra contesta `409 {have}`; dos subidas del mismo archivo a la vez, `409 {busy:true}`. Lo que quedó a medias se borra solo a los 2 días.
+- El servidor manda cada 15 s un evento `ping` por `/api/events`: `arpa-puente.js` se reconecta si en 40 s no llega nada.
 - **Ver los que hay**: `GET /api/media`.
 - **Bajar uno**: `GET /media/m3` (acepta `Range`, así el video empieza a reproducir antes de bajarse entero).
 - **Borrar**: `DELETE /api/media/m3`.

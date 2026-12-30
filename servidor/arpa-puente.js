@@ -16,31 +16,39 @@
 'use strict';
 function TaberPuente(base){
   base=String(base||'http://localhost:7777').replace(/\/+$/,'');
-  var off=0,sync=null,media=[],on={},es=null,followEl=null,followT=0,isNode=typeof window==='undefined';
+  var off=0,sync=null,media=[],on={},es=null,followEl=null,followT=0,skipFn=null,lastEv=0,sawPing=false,isNode=typeof window==='undefined';
   function emit(ev,d){(on[ev]||[]).forEach(function(f){try{f(d)}catch(e){}})}
+  /* Las órdenes cortas se rinden a los 8 s: con el Wi-Fi colgado no se quedan esperando ni ocupan conexiones (las subidas no tienen límite) */
   function post(path,body,type){
-    return fetch(base+path,{method:'POST',headers:{'Content-Type':type||'application/json'},body:type?body:JSON.stringify(body)})
+    var o={method:'POST',headers:{'Content-Type':type||'application/json'},body:type?body:JSON.stringify(body)},t=0;
+    if(!type&&typeof AbortController!=='undefined'){var ac=new AbortController();o.signal=ac.signal;t=setTimeout(function(){ac.abort()},8000)}
+    return fetch(base+path,o).then(function(r){clearTimeout(t);return r},function(e){clearTimeout(t);throw new Error(e&&e.name==='AbortError'?'sin respuesta':(e&&e.message||'sin red'))})
       .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})});
   }
   /* Reloj: calcula la diferencia con la hora del servidor (el mejor de 5 intentos) */
   function medir(){
     var best=null,i=0;
     function one(){var t0=Date.now();return fetch(base+'/api/time',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var rtt=Date.now()-t0;if(!best||rtt<best.rtt)best={rtt:rtt,off:j.t-(t0+rtt/2)}})}
-    function loop(){if(i++>=5){if(best)off=best.off;return best}return one().then(loop)}
+    /* un intento perdido no tira la medida: se queda con el mejor de los que sí llegaron */
+    function loop(){if(i++>=5){if(best)off=best.off;return best}return one().catch(function(){}).then(loop)}
     return loop();
   }
   function ahora(){return Date.now()+off}
   function objetivo(sy,dur){if(!sy)return 0;var t=+sy.pos||0;if(sy.playing)t+=(ahora()-(+sy.at||ahora()))/1000;if(dur&&isFinite(dur)&&t>dur)t=sy.loop?t%dur:dur;return Math.max(0,t)}
   function seguir(){
     var v=followEl,sy=sync;if(!v||!sy)return;
+    /* Un video cuyo audio ya pone Arpa (video secuencia) no se baja: no le quita Wi-Fi a las pantallas */
+    if(sy.id&&skipFn&&skipFn(sy.id)){if(v.getAttribute('src')){v.pause();v.removeAttribute('src');v.removeAttribute('data-taber');v.load()}return}
     if(sy.id&&v.getAttribute('data-taber')!==sy.id){v.setAttribute('data-taber',sy.id);v.preload='auto';v.src=base+'/media/'+sy.id;return}
-    if(v.readyState<1)return;
+    if(v.readyState<1||v.seeking)return;
     var tg=objetivo(sy,v.duration),diff=v.currentTime-tg,end=v.duration&&tg>=v.duration-0.05&&!sy.loop;
     if(!sy.playing||end){if(!v.paused)v.pause();if(Math.abs(diff)>0.05)v.currentTime=tg;v.playbackRate=1;return}
-    if(Math.abs(diff)>0.4){v.currentTime=tg;v.playbackRate=1}else v.playbackRate=Math.max(.95,Math.min(1.05,1-diff*.5));
+    /* Con Wi-Fi lento no se brinca cada 250 ms (cada brinco vuelve a pedir el video y nunca termina de cargar): uno cada 2 s */
+    if(Math.abs(diff)>0.4){var nw=Date.now();if(nw-(+v.getAttribute('data-sk')||0)<2000)return;v.setAttribute('data-sk',nw);v.currentTime=tg;v.playbackRate=1}else v.playbackRate=Math.max(.95,Math.min(1.05,1-diff*.5));
     if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
   }
   function onEvent(ev,data){
+    lastEv=Date.now();if(ev==='ping'){sawPing=true;return}
     var j;try{j=JSON.parse(data)}catch(e){return}
     if(ev==='sync'){sync=j;seguir()}
     if(ev==='media'){media=j||[];emit('archivos',media)}
@@ -53,9 +61,13 @@ function TaberPuente(base){
   function conectar(){
     medir().catch(function(){});setInterval(function(){medir().catch(function(){})},60000);
     if(!isNode&&root.EventSource){
-      es=new root.EventSource(base+'/api/events?role=arpa');
-      ['state','sync','media','clients','pedir-setlist'].forEach(function(ev){es.addEventListener(ev,function(e){onEvent(ev,e.data)})});
-      es.onopen=function(){emit('conectado',true)};es.onerror=function(){emit('conectado',false)};
+      var abrir=function(){
+        es=new root.EventSource(base+'/api/events?role=arpa');
+        ['state','sync','media','clients','pedir-setlist','ping'].forEach(function(ev){es.addEventListener(ev,function(e){onEvent(ev,e.data)})});
+        es.onopen=function(){lastEv=Date.now();emit('conectado',true)};es.onerror=function(){emit('conectado',false)};
+      };abrir();
+      /* Wi-Fi que se cae sin avisar: si el servidor late (v11+) y en 40 s no llega nada, se vuelve a conectar */
+      setInterval(function(){if(sawPing&&es&&es.readyState===1&&Date.now()-lastEv>40000){es.close();emit('conectado',false);abrir()}},10000);
     }else{nodeSSE()}
     return api;
   }
@@ -91,7 +103,8 @@ function TaberPuente(base){
     alPedirSetlist:function(fn){return api.on('pedirSetlist',fn)},
     setlistHoy:function(setlist,ordenLista){var s=Object.assign({},setlist);if(ordenLista&&ordenLista.length)s.order=ordenLista;return orden({cmd:'setlist',setlist:s})},
     /* Archivos */
-    archivos:function(){return fetch(base+'/api/media',{cache:'no-store'}).then(function(r){return r.json()}).then(function(l){media=l;return l})},
+    archivos:function(){var o={cache:'no-store'},t=0;if(typeof AbortController!=='undefined'){var ac=new AbortController();o.signal=ac.signal;t=setTimeout(function(){ac.abort()},10000)}
+      return fetch(base+'/api/media',o).then(function(r){return r.json()}).then(function(l){clearTimeout(t);media=l;return l},function(e){clearTimeout(t);throw new Error(e&&e.name==='AbortError'?'sin respuesta':(e&&e.message||'sin red'))})},
     subir:function(datos,nombre,tipo){return post('/api/media?from=arpa&name='+encodeURIComponent(nombre||datos.name||'archivo'),datos,tipo||datos.type||'application/octet-stream')},
     url:function(m){return base+(m.url||('/media/'+m))},
     borrar:function(id){return fetch(base+'/api/media/'+id,{method:'DELETE'}).then(function(r){return r.json()})},
@@ -101,7 +114,8 @@ function TaberPuente(base){
     pausa:function(){return orden({cmd:'pause'})},
     /* Manda el reloj directo (por ejemplo si Arpa es quien lleva el tiempo) */
     reloj:function(o){return post('/api/sync',Object.assign({at:ahora()},sync||{},o))},
-    seguirVideo:function(el){followEl=el;clearInterval(followT);if(el)followT=setInterval(seguir,250);seguir();return api},
+    /* saltar(id) opcional: true = ese video no se baja ni suena aquí (p. ej. la video secuencia, cuyo audio ya va en la canción) */
+    seguirVideo:function(el,saltar){followEl=el;skipFn=saltar||null;clearInterval(followT);if(el)followT=setInterval(seguir,250);seguir();return api},
     ahora:ahora,
     estadoVideo:function(){return sync}
   };
